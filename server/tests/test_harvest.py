@@ -429,3 +429,53 @@ def test_the_api_registers_a_source_queues_one_run_at_a_time_and_clears(db, as_a
         assert read["status"] == "aborted" and read["errors"][0]["stage"] == "job"
         assert client.post(f"/api/harvest/jobs/{job.json()['id']}/retry").status_code == 422  # nothing failed in it
         assert client.post(f"/api/harvest/sources/{source['id']}/clear").json()["jobs_removed"] == 1
+
+
+def test_editing_a_source_changes_its_settings(db, as_admin):
+    source = new_source(db, url=BASE, type="waf")
+    db.commit()  # release the read lock before the client's schema startup
+    with TestClient(app) as client:
+        sid = str(source["id"])
+        res = client.patch(f"/api/harvest/sources/{sid}", json={
+            "title": "Renamed", "url": "https://new.example/files/", "frequency": "WEEKLY",
+            "config": {"depth": 1}})
+        assert res.status_code == 200
+        got = res.json()
+        assert got["title"] == "Renamed" and got["url"] == "https://new.example/files/"
+        assert got["frequency"] == "WEEKLY" and got["config"]["depth"] == 1
+        # a bad address, a bad frequency and a bad config are each refused
+        assert client.patch(f"/api/harvest/sources/{sid}", json={"url": "ftp://x"}).status_code == 422
+        assert client.patch(f"/api/harvest/sources/{sid}", json={"frequency": "HOURLY"}).status_code == 422
+        assert client.patch(f"/api/harvest/sources/{sid}", json={"config": {"depth": 99}}).status_code == 422
+        # an empty change leaves it as it was, and an unknown source is a 404
+        assert client.patch(f"/api/harvest/sources/{sid}", json={}).json()["title"] == "Renamed"
+        assert client.patch(f"/api/harvest/sources/{uuid4()}", json={"title": "x"}).status_code == 404
+
+
+def test_deleting_a_source_removes_it_and_its_records(db, as_admin):
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL)}))
+    assert records(db, source)  # a record is there
+    db.commit()
+    with TestClient(app) as client:
+        sid = str(source["id"])
+        res = client.delete(f"/api/harvest/sources/{sid}")
+        assert res.status_code == 200 and res.json()["records_removed"] == 1
+        assert client.get(f"/api/harvest/sources/{sid}").status_code == 404
+        assert client.delete(f"/api/harvest/sources/{uuid4()}").status_code == 404
+    assert records(db, source) == {}  # the records went with it
+
+
+def test_a_sources_failed_records_can_be_listed_with_the_reason(db, as_admin):
+    source = new_source(db)
+    harvest(db, source, Folder({
+        "good.json": ("30-Mar-2024 12:01", MINIMAL), "bad.json": ("30-Mar-2024 12:01", INVALID)}))
+    db.commit()
+    with TestClient(app) as client:
+        sid = str(source["id"])
+        assert len(client.get(f"/api/harvest/sources/{sid}/records").json()) == 2
+        bad = client.get(f"/api/harvest/sources/{sid}/records", params={"status": "invalid"}).json()
+        assert len(bad) == 1 and bad[0]["identifier"].endswith("bad.json")
+        assert bad[0]["status"] == "invalid" and isinstance(bad[0]["reason"], str) and bad[0]["reason"]
+        good = client.get(f"/api/harvest/sources/{sid}/records", params={"status": "published"}).json()
+        assert len(good) == 1 and good[0]["reason"] is None

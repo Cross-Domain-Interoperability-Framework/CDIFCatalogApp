@@ -296,6 +296,62 @@ const OUTCOMES = [
   ['deleted', 'withdrawn'], ['errored', 'with errors'], ['waiting', 'still waiting'],
 ];
 const RUNNING = ['new', 'running'];
+const FAILED_STATUSES = ['invalid', 'conflict'];  // records kept but not published, with a reason
+
+const FREQUENCIES = ['MANUAL', 'DAILY', 'WEEKLY', 'BIWEEKLY', 'MONTHLY'];
+const FREQUENCY_LABEL = {
+  MANUAL: 'By hand', DAILY: 'Every day', WEEKLY: 'Every week', BIWEEKLY: 'Every two weeks', MONTHLY: 'Every month',
+};
+
+// The settings each kind of source takes beyond its name and address. The server validates them;
+// these drive the Add and Edit forms and are shared by both.
+const CONFIG_FIELDS = {
+  waf: [
+    { key: 'extensions', label: 'File endings to pick up', kind: 'csv', placeholder: '.json, .xml' },
+    { key: 'depth', label: 'How many folders deep', kind: 'number' },
+  ],
+  github: [
+    { key: 'extensions', label: 'File endings to pick up', kind: 'csv', placeholder: '.json, .xml' },
+    { key: 'depth', label: 'How many folders deep', kind: 'number' },
+  ],
+  sitemap: [{ key: 'only', label: 'Only addresses holding', kind: 'text', placeholder: '/dataset/' }],
+  csw: [{ key: 'limit', label: 'Most records to take', kind: 'number' }],
+  oai: [
+    { key: 'limit', label: 'Most records to take', kind: 'number' },
+    { key: 'prefix', label: 'Metadata format', kind: 'text', placeholder: 'oai_dc or datacite' },
+    { key: 'set', label: 'Only this set', kind: 'text' },
+  ],
+};
+
+// A config object (as the server holds it) as editable string values, and back again, leaving out
+// the blanks so the server's defaults apply.
+const configToForm = (fields, config) => Object.fromEntries(fields.map((f) => {
+  const v = config?.[f.key];
+  return [f.key, v == null ? '' : f.kind === 'csv' && Array.isArray(v) ? v.join(', ') : String(v)];
+}));
+function formToConfig(fields, values) {
+  const out = {};
+  for (const f of fields) {
+    const raw = (values[f.key] ?? '').trim();
+    if (!raw) continue;
+    if (f.kind === 'csv') out[f.key] = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    else if (f.kind === 'number') out[f.key] = Number(raw);
+    else out[f.key] = raw;
+  }
+  return out;
+}
+
+// The config fields for a source type, as a row of text boxes bound to a values object.
+function ConfigFields({ type, values, onChange }) {
+  return (CONFIG_FIELDS[type] || []).map((f) => (
+    <TextField
+      key={f.key} label={f.label} placeholder={f.placeholder || ''}
+      type={f.kind === 'number' ? 'number' : 'text'}
+      value={values[f.key] ?? ''} onChange={(e) => onChange(f.key, e.target.value)}
+      sx={{ flex: 1, minWidth: 140 }}
+    />
+  ));
+}
 
 // A harvested record that did not publish, shown so an admin can see why: the problems found in
 // it (or, if it could not be read at all, a note), and the record as it was received. A record
@@ -355,6 +411,80 @@ function FailedRecord({ recordId, onClose }) {
   );
 }
 
+// Change a source's name, address, how often it runs, and its settings. The type cannot change.
+function EditSource({ source, onClose, onSaved }) {
+  const fields = CONFIG_FIELDS[source.type] || [];
+  const uploaded = source.type === 'upload';
+  const [title, setTitle] = useState(source.title);
+  const [url, setUrl] = useState(source.url);
+  const [frequency, setFrequency] = useState(source.frequency);
+  const [cfg, setCfg] = useState(configToForm(fields, source.config));
+  const [error, setError] = useState(null);
+  const save = () => {
+    const body = { title, frequency, config: formToConfig(fields, cfg) };
+    if (!uploaded) body.url = url;
+    api('PATCH', `/api/harvest/sources/${source.id}`, body).then(onSaved).catch((e) => setError(e.message));
+  };
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth>
+      <DialogTitle>Edit source</DialogTitle>
+      <DialogContent dividers>
+        <Stack spacing={2} sx={{ mt: 0.5 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField label="Name" value={title} onChange={(e) => setTitle(e.target.value)} />
+          {!uploaded && <TextField label="Web address of the source" type="url" value={url} onChange={(e) => setUrl(e.target.value)} />}
+          <TextField label="How often to harvest" select value={frequency} onChange={(e) => setFrequency(e.target.value)}>
+            {FREQUENCIES.map((f) => <MenuItem key={f} value={f}>{FREQUENCY_LABEL[f]}</MenuItem>)}
+          </TextField>
+          {fields.map((f) => (
+            <TextField
+              key={f.key} label={f.label} placeholder={f.placeholder || ''}
+              type={f.kind === 'number' ? 'number' : 'text'}
+              value={cfg[f.key] ?? ''} onChange={(e) => setCfg({ ...cfg, [f.key]: e.target.value })}
+            />
+          ))}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>Cancel</Button>
+        <Button variant="contained" onClick={save}>Save</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+// The records of a source in one status, each with the reason it did not publish, so an admin can
+// see at a glance what is failing and open any one to see the detail.
+function SourceRecords({ sourceId, status, onClose, onView }) {
+  const [recs, setRecs] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    api('GET', `/api/harvest/sources/${sourceId}/records?status=${encodeURIComponent(status)}`)
+      .then(setRecs).catch((e) => setError(e.message));
+  }, [sourceId, status]);
+  return (
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+      <DialogTitle>Records that did not publish ({status})</DialogTitle>
+      <DialogContent dividers>
+        {error && <Alert severity="error">{error}</Alert>}
+        {recs && recs.length === 0 && <Typography variant="body2" color="text.secondary">None.</Typography>}
+        <Stack divider={<Divider />} spacing={1}>
+          {(recs || []).map((r) => (
+            <Box key={r.id}>
+              <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>{r.identifier || '(no identifier)'}</Typography>
+                <Button size="small" sx={{ flexShrink: 0 }} onClick={() => onView(r.id)}>View</Button>
+              </Stack>
+              {r.reason && <Typography variant="caption" color="text.secondary">{r.reason}</Typography>}
+            </Box>
+          ))}
+        </Stack>
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
+  );
+}
+
 function Run({ jobId, onDone }) {
   const [job, setJob] = useState(null);
   const [error, setError] = useState(null);
@@ -410,9 +540,13 @@ function Run({ jobId, onDone }) {
 // The files a person picked, read as text: metadata files are text, and the server takes them so.
 const asText = (files) => Promise.all([...files].map(async (f) => ({ name: f.name, content: await f.text() })));
 
-function Source({ id }) {
+function Source({ id, onRemoved }) {
   const [source, setSource] = useState(null);
   const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [confirm, setConfirm] = useState(null);  // { label, body, run }
+  const [browse, setBrowse] = useState(null);  // a status whose records to list
+  const [viewId, setViewId] = useState(null);  // a record to look at in full
   const load = () => api('GET', `/api/harvest/sources/${id}`).then(setSource).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [id]);
   if (!source) return error ? <Alert severity="error">{error}</Alert> : null;
@@ -421,6 +555,16 @@ function Source({ id }) {
   const act = (path) => api('POST', path).then(load).catch((e) => setError(e.message));
   const busy = latest && RUNNING.includes(latest.status);
   const uploaded = source.type === 'upload';
+  const clearRecords = () => setConfirm({
+    label: 'Clear records',
+    body: 'Remove every record and run of this source? The source itself stays, so it can be harvested again. This cannot be undone.',
+    run: () => api('POST', `/api/harvest/sources/${id}/clear`).then(load),
+  });
+  const remove = () => setConfirm({
+    label: 'Delete source',
+    body: 'Delete this source and everything harvested from it? This cannot be undone.',
+    run: () => api('DELETE', `/api/harvest/sources/${id}`).then(() => onRemoved && onRemoved()),
+  });
   const addFiles = (e) => {
     const picked = e.target.files;
     if (!picked.length) return;
@@ -439,13 +583,21 @@ function Source({ id }) {
             ? <Typography variant="body2" color="text.secondary">Uploaded files</Typography>
             : <Link href={source.url} target="_blank" rel="noreferrer" variant="body2" sx={{ wordBreak: 'break-all' }}>{source.url}</Link>}
           <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: 'wrap', rowGap: 0.5 }}>
-            {Object.entries(source.records).map(([status, n]) => (
-              <Chip key={status} size="small" variant="outlined" label={`${n} ${status}`} />
-            ))}
+            {Object.entries(source.records).map(([status, n]) => {
+              const failing = FAILED_STATUSES.includes(status);
+              return (
+                <Chip
+                  key={status} size="small" variant="outlined" label={`${n} ${status}`}
+                  color={failing ? 'warning' : 'default'}
+                  onClick={failing ? () => setBrowse(status) : undefined}
+                  title={failing ? 'See which records did not publish, and why' : undefined}
+                />
+              );
+            })}
             {Object.keys(source.records).length === 0 && <Chip size="small" variant="outlined" label="no records yet" />}
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 1 }}>
           {latest && !busy && (
             <Button onClick={() => act(`/api/harvest/jobs/${latest.id}/retry`)} title="Look again at only the records that failed in the last run">
               Retry failed
@@ -459,10 +611,33 @@ function Source({ id }) {
           ) : (
             <Button variant="outlined" disabled={busy} onClick={() => act(`/api/harvest/sources/${id}/jobs`)}>Harvest now</Button>
           )}
+          <Button variant="text" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
+          {Object.keys(source.records).length > 0 && (
+            <Button variant="text" color="warning" disabled={busy} onClick={clearRecords}>Clear records</Button>
+          )}
+          <Button variant="text" color="error" disabled={busy} onClick={remove}>Delete</Button>
         </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mt: 1 }} onClose={() => setError(null)}>{error}</Alert>}
       {latest && <Run key={latest.id} jobId={latest.id} onDone={load} />}
+      {editing && <EditSource source={source} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
+      {browse && <SourceRecords sourceId={id} status={browse} onClose={() => setBrowse(null)} onView={setViewId} />}
+      {viewId && <FailedRecord recordId={viewId} onClose={() => setViewId(null)} />}
+      {confirm && (
+        <Dialog open onClose={() => setConfirm(null)}>
+          <DialogTitle>{confirm.label}?</DialogTitle>
+          <DialogContent><Typography variant="body2">{confirm.body}</Typography></DialogContent>
+          <DialogActions>
+            <Button onClick={() => setConfirm(null)}>Cancel</Button>
+            <Button
+              color="error" variant="contained"
+              onClick={() => { confirm.run().catch((e) => setError(e.message)); setConfirm(null); }}
+            >
+              {confirm.label}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </Paper>
   );
 }
@@ -471,7 +646,7 @@ export function Harvest() {
   const me = useMe();
   const [sources, setSources] = useState(null);
   const [types, setTypes] = useState([]);
-  const [draft, setDraft] = useState({ title: '', url: '', type: '', only: '' });
+  const [draft, setDraft] = useState({ title: '', url: '', type: '', cfg: {} });
   const [error, setError] = useState(null);
   const [batch, setBatch] = useState('');
   const picker = useRef(null);
@@ -490,10 +665,10 @@ export function Harvest() {
   const add = (e) => {
     e.preventDefault();
     const source = { title: draft.title.trim(), url: draft.url.trim(), type: draft.type };
-    // A sitemap lists every page of a site; this keeps the ones that describe datasets.
-    if (draft.type === 'sitemap' && draft.only.trim()) source.config = { only: draft.only.trim() };
+    const config = formToConfig(CONFIG_FIELDS[draft.type] || [], draft.cfg);
+    if (Object.keys(config).length) source.config = config;
     api('POST', '/api/harvest/sources', source)
-      .then(() => { setDraft({ ...draft, title: '', url: '', only: '' }); setError(null); load(); })
+      .then(() => { setDraft({ ...draft, title: '', url: '', cfg: {} }); setError(null); load(); })
       .catch((err) => setError(err.message));
   };
 
@@ -533,19 +708,11 @@ export function Harvest() {
           <TextField label="Name" required value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} sx={{ flex: 1 }} />
           <TextField label="Web address of the source" required type="url" value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} sx={{ flex: 2 }} />
           {types.length > 1 && (
-            <TextField label="Kind" select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value })} sx={{ minWidth: 140 }}>
+            <TextField label="Kind" select value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value, cfg: {} })} sx={{ minWidth: 140 }}>
               {types.map((t) => <MenuItem key={t.type} value={t.type}>{t.title}</MenuItem>)}
             </TextField>
           )}
-          {draft.type === 'sitemap' && (
-            <TextField
-              label="Only addresses holding"
-              placeholder="/dataset/"
-              value={draft.only}
-              onChange={(e) => setDraft({ ...draft, only: e.target.value })}
-              sx={{ flex: 1 }}
-            />
-          )}
+          <ConfigFields type={draft.type} values={draft.cfg} onChange={(k, v) => setDraft((d) => ({ ...d, cfg: { ...d.cfg, [k]: v } }))} />
           <Button type="submit" variant="contained" sx={{ mt: { sm: '6px !important' } }}>Add</Button>
         </Stack>
       </Paper>
@@ -562,7 +729,7 @@ export function Harvest() {
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       {sources && sources.length === 0 && <Typography variant="body2" color="text.secondary">No sources yet.</Typography>}
       <Stack spacing={1}>
-        {(sources || []).map((s) => <Source key={s.id} id={s.id} />)}
+        {(sources || []).map((s) => <Source key={s.id} id={s.id} onRemoved={load} />)}
       </Stack>
     </Page>
   );

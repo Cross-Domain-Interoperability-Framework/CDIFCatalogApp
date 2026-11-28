@@ -297,6 +297,15 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
 - **A route that changes anything needs `Depends(auth.require(<permission>))`.** The harvest
   router applies it to every route at once. A test that needs a signed-in user overrides
   `auth.current_user` (see `as_admin` in `test_harvest.py`).
+- **A source is edited and deleted through the harvest API, not only created.** `PATCH
+  /api/harvest/sources/{id}` changes title, url, frequency, organisation and config (each field
+  optional, re-validated like creation); the `type` is fixed. `DELETE` relies on the
+  `ON DELETE CASCADE` from `harvest_sources` to clear its jobs, objects, errors and records in
+  one statement. `GET /api/harvest/sources/{id}/records?status=` lists a source's records with a
+  one-line reason (first violation) so the UI can browse failures without a re-run. The Add and
+  Edit forms share `CONFIG_FIELDS` in `web/src/pages.jsx`: a type's config is only editable in
+  the UI if it is listed there (the server validates regardless), so add a type's settings there
+  when they should be editable.
 - **A record that did not publish is read only through the admin harvest API.** The public
   `/records/{id}` serves published records only (`store.visible_record`). `GET
   /api/harvest/records/{id}` (admin-only, any status) returns a failed record's `received` text,
