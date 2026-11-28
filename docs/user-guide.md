@@ -314,6 +314,25 @@ the text as it was received, and the CDIF it became, so an admin can read it or 
 If some files failed for a passing reason, such as the source being briefly unreachable,
 `POST /api/harvest/jobs/{job_id}/retry` looks again at only the ones that failed.
 
+### Managing a source
+
+On the harvest page each source has three further buttons:
+
+- **Edit** changes the source's name, its web address, how often it harvests, and its settings
+  (the filters and limits that depend on the kind — a web folder or GitHub folder has the file
+  endings to pick up and how many folders deep to go; a sitemap has the text an address must
+  hold; a CSW or OAI-PMH source has the most records to take). The kind itself cannot change;
+  make a new source for another kind.
+- **Clear records** removes every record and run of the source but keeps the source, so you can
+  harvest it again from scratch.
+- **Delete** removes the source and everything harvested from it.
+
+A source's record counts are shown as small tags. The ones for records that did not publish
+(**invalid** and **conflict**) can be clicked to list those records, each with a one-line reason,
+and **View** on any one shows the full problems and the record as it was received — the same view
+the last run's problem list offers. So you can always see what is failing and why, without
+re-running the harvest.
+
 ### What happens to each file
 
 1. **It is recognised.** The catalog works out the format from the file's content, never from

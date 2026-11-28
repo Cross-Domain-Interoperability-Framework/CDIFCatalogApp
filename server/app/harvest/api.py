@@ -26,6 +26,15 @@ class NewSource(BaseModel):
     frequency: str = "MANUAL"
 
 
+class SourceEdit(BaseModel):
+    # Every field is optional: only those sent are changed. The type cannot change.
+    title: str | None = None
+    url: str | None = None
+    config: dict | None = None
+    organisation: str | None = None
+    frequency: str | None = None
+
+
 @router.get("/types")
 def source_types() -> list:
     # the kinds that have an address to give; files are uploaded, not registered
@@ -81,6 +90,81 @@ def read_source(source_id: UUID) -> dict:
             "SELECT status, count(*) AS n FROM records WHERE source_id = %s GROUP BY status", (source_id,)
         ).fetchall()
     return {**source, "jobs": jobs, "records": {r["status"]: r["n"] for r in records}}
+
+
+@router.patch("/sources/{source_id}")
+def edit_source(source_id: UUID, body: SourceEdit) -> dict:
+    """Change a source's settings. The type cannot change; make a new source for another type."""
+    with connect() as conn:
+        source = _source(conn, source_id)
+        harvester = harvesters()[source["type"]]
+        fields: dict = {}
+        if body.title is not None:
+            if not body.title.strip():
+                raise HTTPException(422, "The name cannot be empty.")
+            fields["title"] = body.title.strip()
+        if body.url is not None:
+            if source["type"] == "upload":
+                raise HTTPException(422, "An uploaded-files source has no address to change.")
+            if not body.url.startswith(("http://", "https://")):
+                raise HTTPException(422, "The address must start with http:// or https://")
+            fields["url"] = body.url
+        if body.frequency is not None:
+            if body.frequency not in run.FREQUENCIES:
+                raise HTTPException(422, "Frequency must be one of: " + ", ".join(run.FREQUENCIES))
+            fields["frequency"] = body.frequency
+        if body.organisation is not None:
+            fields["organisation"] = body.organisation or None
+        if body.config is not None:
+            try:
+                fields["config"] = Jsonb(harvester.validate_config(body.config))
+            except HarvestError as e:
+                raise HTTPException(422, str(e))
+        if not fields:
+            return source
+        sets = ", ".join(f"{name} = %s" for name in fields)
+        return conn.execute(
+            f"UPDATE harvest_sources SET {sets} WHERE id = %s RETURNING *", (*fields.values(), source_id)
+        ).fetchone()
+
+
+@router.delete("/sources/{source_id}")
+def delete_source(source_id: UUID) -> dict:
+    """Remove a source and everything harvested from it. The database cascades to its runs and
+    records, so this cannot be undone."""
+    with connect() as conn:
+        _source(conn, source_id)
+        records = conn.execute("SELECT count(*) AS n FROM records WHERE source_id = %s", (source_id,)).fetchone()["n"]
+        conn.execute("DELETE FROM harvest_sources WHERE id = %s", (source_id,))
+    return {"deleted": True, "records_removed": records}
+
+
+def _reason(validation) -> str | None:
+    """A one-line reason a record did not publish: its first violation. None when it was never
+    checked (it could not be read into the catalog's shape at all)."""
+    for finding in (validation or {}).get("findings", []):
+        if finding.get("severity") == "violation":
+            return finding["message"]
+    return None
+
+
+@router.get("/sources/{source_id}/records")
+def list_source_records(source_id: UUID, status: str | None = None) -> list:
+    """A source's records, newest first, each with a one-line reason when it did not publish.
+    Filter by `status` (such as `invalid` or `conflict`) to see only the failures."""
+    with connect() as conn:
+        _source(conn, source_id)
+        clause = "source_id = %s" + (" AND status = %s" if status else "")
+        args = (source_id, status) if status else (source_id,)
+        rows = conn.execute(
+            f"SELECT id, source_identifier, status, validation FROM records WHERE {clause} "
+            "ORDER BY changed_at DESC LIMIT 500",
+            args,
+        ).fetchall()
+    return [
+        {"id": str(r["id"]), "identifier": r["source_identifier"], "status": r["status"], "reason": _reason(r["validation"])}
+        for r in rows
+    ]
 
 
 @router.post("/sources/{source_id}/jobs", status_code=201)

@@ -145,7 +145,7 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `app/harvest/waf.py` | The web folder harvester. It reads a listing page for its links and asks each file for its own modified date. |
 | `app/harvest/run.py` | Runs one job: compares the source with what is stored, records each record's outcome, and writes errors as rows. Also scheduling and time-outs. |
 | `app/harvest/worker.py` | The worker loop: `python -m app.harvest.worker`. |
-| `app/harvest/api.py` | `/api/harvest/…`: register sources, start, stop and read runs. |
+| `app/harvest/api.py` | `/api/harvest/…`: register, edit and delete sources, start, stop and read runs, and list a source's failed records with the reason. |
 | `app/dcat.py` | CDIF records as DCAT-AP 3 and GeoDCAT-AP 3. |
 | `app/mappings/cdif-to-dcat.tsv` | Which CDIF property becomes which DCAT property, and which are lost. |
 | `app/outbound.py` | `/catalog.{ttl,jsonld,xml}`, `/records/{id}` and `/sitemap.xml`: the catalog feed, the record address, and the sitemap of our own records. |
@@ -211,11 +211,14 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `GET /api/auth/orcid/login` | Send the browser to ORCID to sign in. ORCID returns it to `/api/auth/orcid/callback`. |
 | `GET /api/auth/me` | Who is signed in, their groups and permissions, and whether sign-in is set up. |
 | `POST /api/auth/logout` | Sign out. |
-| `POST /api/harvest/sources` | Everything under `/api/harvest` needs a signed-in admin. Register a harvest source. Body: `{title, url, type, config?, organisation?, frequency?}`. `type` is `waf`; `config` may set `extensions`, `depth`, `profile` and `ignore_robots`; `frequency` is `MANUAL`, `DAILY`, `WEEKLY`, `BIWEEKLY` or `MONTHLY`. |
+| `POST /api/harvest/sources` | Everything under `/api/harvest` needs a signed-in admin. Register a harvest source. Body: `{title, url, type, config?, organisation?, frequency?}`. `type` is one of the kinds `GET /api/harvest/types` lists; `config` holds that kind's settings (such as `extensions`+`depth`, `only` or `limit`), plus `profile` and `ignore_robots`; `frequency` is `MANUAL`, `DAILY`, `WEEKLY`, `BIWEEKLY` or `MONTHLY`. |
 | `GET /api/harvest/sources`, `GET /api/harvest/sources/{id}` | The sources; one source with its last runs and its record counts. |
+| `PATCH /api/harvest/sources/{id}` | Change a source's `title`, `url`, `frequency`, `organisation` or `config`; only the fields sent are changed. The `type` cannot change. |
+| `DELETE /api/harvest/sources/{id}` | Remove a source and everything harvested from it (the database cascades to its runs and records). |
+| `GET /api/harvest/sources/{id}/records` | A source's records, newest first, each with a one-line reason when it did not publish. `?status=invalid` (or `conflict`) lists only the failures. |
 | `POST /api/harvest/uploads` | Take a batch of metadata files, as text, and queue a run over them. Body: `{files: [{name, content}], title?, source?, organisation?}`. `title` names a new batch; `source` adds the files to an earlier one, replacing by name. |
 | `POST /api/harvest/sources/{id}/jobs` | Queue a run. Refused while one is in progress. |
-| `POST /api/harvest/sources/{id}/clear` | Remove a source's records and runs, keeping the source. |
+| `POST /api/harvest/sources/{id}/clear` | Remove a source's records and runs, keeping the source itself. |
 | `GET /api/harvest/jobs/{id}` | A run: its state, counts by outcome, and its errors by stage (each naming the record it is about). |
 | `GET /api/harvest/records/{id}` | A harvested record that did not publish, for an admin to see why: its status, the text as received and its format, the CDIF it became (null if it could not be mapped), and the validation findings. |
 | `POST /api/harvest/jobs/{id}/abort` | Stop a run. |
