@@ -160,8 +160,8 @@ def test_a_level_whose_content_rules_are_broken_is_not_claimed():
     reached = converters.conformance(with_activity)
     module = converters._script("validation/detect_conformance.py")
     unchecked = tuple(module.detect_cdif_conformance(with_activity, do_shacl=False))
-    assert "https://w3id.org/cdif/provenance/2.0" in unchecked  # its marks are there
-    assert "https://w3id.org/cdif/provenance/2.0" not in reached  # but a method must have a name
+    assert "https://w3id.org/cdif/provenance/1.0" in unchecked  # its marks are there
+    assert "https://w3id.org/cdif/provenance/1.0" not in reached  # but a method must have a name
 
 
 LISTED = yaml.safe_load((converters.APP / "profile-sources.yaml").read_text(encoding="utf-8"))

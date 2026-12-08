@@ -34,7 +34,7 @@ Everything starts from **core**. A richer record adds more profiles on top:
 | **Discovery** | What helps someone find it: what was measured and how, the area and the time span it covers, quality measures. | `https://w3id.org/cdif/discovery/2.0` |
 | **Data description** | What is inside the files: each variable and its data type, and the character set and size of each file. | `https://w3id.org/cdif/data_description/2.0` |
 | **Data structure** | How the data is organised: its dimensions, measures and attributes, described with reusable components. | `https://w3id.org/cdif/data_structure/2.0` |
-| **Provenance** | How the data came to be: the activities that produced it, with their instruments, people and dates. This profile is still changing. | `https://w3id.org/cdif/provenance/2.0` |
+| **Provenance** | How the data came to be: the activities that produced it, with their instruments, people and dates. This profile is still changing. | `https://w3id.org/cdif/provenance/1.0` |
 | **Access** | The terms of access and use, written so that software can act on them. | `https://w3id.org/cdif/access/2.0` |
 | **Manifest** | For a package: the parts that make up the dataset and where to fetch each. | `https://w3id.org/cdif/manifest/2.0` |
 
