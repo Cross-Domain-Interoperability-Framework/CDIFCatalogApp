@@ -8,14 +8,14 @@ for the repository the file came from.
 
 | Folder | Repository | Commit | Files |
 |---|---|---|---|
-| `cdif/` | Cross-Domain-Interoperability-Framework/metadataBuildingBlocks | `75973888dc` | 7 `conformance.json` and 3 `cdifDataType/<block>/rules.shacl`, copied unchanged. The same commit as `app/profiles`. |
-| `cdif/` | the same | **not committed there yet** | 4 drafts: `cdifAccess`, `cdifCodelist`, `cdifConceptScheme`, `xasProperties/xasCore`. |
+| `cdif/` | Cross-Domain-Interoperability-Framework/metadataBuildingBlocks | tag `snapshot-2026-12-08` (`c9478bec81`) | 11 `conformance.json` and 3 `cdifDataType/<block>/rules.shacl`, copied unchanged. The same tag as `app/profiles`. All are now committed upstream, `cdifAccess`, `cdifCodelist`, `cdifConceptScheme` and `xasProperties/xasCore` included; the last four still say "DRAFT; not reviewed" in their own descriptions. |
 | `dde/` | usgin/ddeBuildingBlocks | **not committed there yet** (drafted against `9c05794`) | 11 drafts, one per profile in `profiles/DDEProfiles`. |
 | `geochem/` | amds-ldeo/geochemBuildingBlocks | `c4c5312551` | 66, copied unchanged. Generated there by `tools/build_conformance_sidecars.py`. |
 
-The drafts were written on 20 November 2026 and say "DRAFT" in their own description. They have
-not been reviewed in their home repositories. When they are committed there, copy the committed
-files over these and replace "not committed there yet" with the commit.
+`cdifAccess`, `cdifCodelist`, `cdifConceptScheme` and `xasProperties/xasCore` were all committed
+upstream by `snapshot-2026-12-08` and are now copied from it (the catalog's earlier drafts matched
+the committed files); they still carry "DRAFT; not reviewed" wording in their own descriptions.
+`xasProperties/xasCore` lives at `_sources/xasProperties/xasCore/`, not under `profiles/`.
 
 ## Known state
 

@@ -186,7 +186,8 @@ def test_a_nested_problem_says_where():
     doc["schema:license"][0]["schema:url"] = "not an address"
     doc["schema:dateModified"] = "last spring"
     found = violations(validate.check("CoreDiscovery", doc)["findings"])
-    assert any("date" in f["message"].lower() for f in found if f["property"] == "schema:dateModified")
+    # the bad date is flagged against its own field (the format check is now the schema's pattern)
+    assert any(f["property"] == "schema:dateModified" for f in found)
     # the schema and the rules both object to the address; it is reported once, with its place
     assert [f["where"] for f in found if f["path"][-1] == "schema:url"] == ["entry 1, url"]
 

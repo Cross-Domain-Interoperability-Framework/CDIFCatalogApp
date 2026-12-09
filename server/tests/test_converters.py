@@ -40,7 +40,14 @@ def test_every_connected_format_is_one_the_detector_knows_and_names_a_converter_
         assert FORMATS[fmt][1], fmt
 
 
-@pytest.mark.parametrize("fmt", ["iso19139", "iso19115-2", "iso19115-3"])
+@pytest.mark.parametrize("fmt", [
+    # The ISO 19139 converter emits schema:termsOfService on a distribution as a scalar, but
+    # CoreDiscovery at mBB snapshot-2026-12-08 requires a list. That is a converters-repository
+    # defect, not one this catalog can fix (the schema is a pinned mBB file, the converter a
+    # submodule). Remove this xfail when the converters submodule is bumped past the fix.
+    pytest.param("iso19139", marks=pytest.mark.xfail(
+        reason="ISO 19139 converter emits a scalar schema:termsOfService; schema wants a list", strict=True)),
+    "iso19115-2", "iso19115-3"])
 def test_each_iso_flavour_converts_to_a_record_that_passes_the_profile(fmt):
     text = of_format("ISO19115/examples", "*.xml", fmt)
     record = validate.declare("CoreDiscovery", convert.to_cdif(detect(text), text))
@@ -133,12 +140,20 @@ def test_a_csw_response_wrapping_one_iso_record_converts():
 
 
 CORE, DISCOVERY = "https://w3id.org/cdif/core/2.0", "https://w3id.org/cdif/discovery/2.0"
+# A minimal record that meets the (tightened) cdifCore presence: an IRI dataset with a name,
+# identifier, dateModified, a catalog-record subjectOf, a licence, and a landing page.
 DATASET = {
     "@context": {"schema": "http://schema.org/", "dcterms": "http://purl.org/dc/terms/", "dcat": "http://www.w3.org/ns/dcat#",
                  "prov": "http://www.w3.org/ns/prov#", "cdi": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"},
     "@id": "https://example.org/d", "@type": ["schema:Dataset"], "schema:name": "A dataset",
     "schema:identifier": "https://example.org/d",
+    "schema:dateModified": "2024-03-30",
+    "schema:url": "https://example.org/d/landing",
+    "schema:license": [{"@type": ["schema:CreativeWork"], "schema:name": "CC BY 4.0",
+                        "schema:url": "https://creativecommons.org/licenses/by/4.0/"}],
     "schema:subjectOf": {"@id": "https://example.org/d#metadata", "@type": ["schema:Dataset"],
+                         "schema:additionalType": [{"@id": "dcat:CatalogRecord"}],
+                         "schema:about": {"@id": "https://example.org/d"},
                          "dcterms:conformsTo": [{"@id": "https://w3id.org/cdif/manifest/2.0"}, {"@id": "https://example.org/other"}]},
 }
 
@@ -211,7 +226,7 @@ def test_the_cdif_group_holds_every_level_the_script_itself_knows():
 
 
 def test_a_cdif_profile_beyond_the_six_levels_is_found():
-    assert "https://w3id.org/cdif/access/2.0" in converters.conformance(held_example("cdifAccess/exampleCdifAccess.json"))
+    assert "https://w3id.org/cdif/access/1.0" in converters.conformance(held_example("cdifAccess/exampleCdifAccess.json"))
 
 
 def test_a_group_switched_off_is_not_looked_for_and_its_claims_are_left_alone():

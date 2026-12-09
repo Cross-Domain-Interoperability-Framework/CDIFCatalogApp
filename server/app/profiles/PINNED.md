@@ -9,8 +9,9 @@ One folder per profile the server can validate. Each holds two files taken from
 | `rules.shacl` | generated there with `python tools/validate_shacl.py <profile> --emit-shapes rules.shacl` |
 | `conformance.json` | single levels only: `_sources/profiles/cdifProfile/<profile>/conformance.json`, copied unchanged. It holds the level's conformance address, which a single level's schema does not name |
 
-- **Pinned commit:** `75973888dc` (2026-11-17). The form files in `web/public/forms/` name an earlier
-  commit, `dcc0e9961f`; the three form files are identical at both commits apart from line endings.
+- **Pinned commit:** tag `snapshot-2026-12-08` = `c9478bec81` (2026-12-08). The form files in
+  `web/public/forms/` are pinned to the same tag. `rules.shacl` was regenerated at this tag with
+  `pyshacl`/`PyYAML`; `schema.json` and `conformance.json` are the tag's files copied unchanged.
 - The profile's examples and failing test cases, from the same commit, are in
   `server/tests/fixtures/<profile>/` and are what the tests check the validator against.
 

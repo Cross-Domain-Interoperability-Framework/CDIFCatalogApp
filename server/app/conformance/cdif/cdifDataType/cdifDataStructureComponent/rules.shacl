@@ -5,21 +5,20 @@
 @prefix cdi:    <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/> .
 @prefix cdif:   <https://w3id.org/cdif/> .
 @prefix cdifd:  <https://cdif.org/validation/0.1/shacl#> .
-@base <https://www.ogc.org/rules/template/> .
 
 # ------------------------------------------------------------
 # cdi:VariableDescriptorComponent
 #
-# Carries an inline cdi:DescriptorVariable (cdif:isDefinedBy_DescriptorVariable,
-# required) and an optional cdi:refersTo object reference to the
+# Carries an inline cdi:DescriptorVariable (cdif:isDefinedByDescriptorVariable,
+# required) and an optional cdif:refersTo object reference to the
 # VariableValueComponent whose values the descriptor codes identify.
 #
-# JSON Schema can require cdif:isDefinedBy_DescriptorVariable and can type
-# cdi:refersTo as an @id object reference, but it cannot constrain *what* the
+# JSON Schema can require cdif:isDefinedByDescriptorVariable and can type
+# cdif:refersTo as an @id object reference, but it cannot constrain *what* the
 # reference points at. That constraint is enforced here:
-#   - cdi:refersTo MUST resolve to a cdi:VariableValueComponent.
+#   - cdif:refersTo MUST resolve to a cdi:VariableValueComponent.
 # The reference is expected to point at a VariableValueComponent in the same
-# data structure; cdi:refersTo is optional because a data structure normally
+# data structure; cdif:refersTo is optional because a data structure normally
 # contains exactly one VariableValueComponent, so the target is unambiguous
 # when omitted.
 # ------------------------------------------------------------
@@ -29,25 +28,25 @@ cdifd:cdifVariableDescriptorComponentShape
     sh:targetClass cdi:VariableDescriptorComponent ;
 
     sh:property [
-        sh:path cdif:isDefinedBy_DescriptorVariable ;
+        sh:path cdif:isDefinedByDescriptorVariable ;
         sh:minCount 1 ;
         sh:severity sh:Violation ;
-        sh:message "A cdi:VariableDescriptorComponent must carry an inline cdi:DescriptorVariable via cdif:isDefinedBy_DescriptorVariable." ;
+        sh:message "A cdi:VariableDescriptorComponent must carry an inline cdi:DescriptorVariable via cdif:isDefinedByDescriptorVariable." ;
     ] ;
 
     sh:property [
-        sh:path cdi:refersTo ;
+        sh:path cdif:refersTo ;
         sh:maxCount 1 ;
         sh:class cdi:VariableValueComponent ;
         sh:severity sh:Violation ;
-        sh:message "cdi:refersTo on a cdi:VariableDescriptorComponent must be an object reference to a cdi:VariableValueComponent in the same data structure." ;
+        sh:message "cdif:refersTo on a cdi:VariableDescriptorComponent must be an object reference to a cdi:VariableValueComponent in the same data structure." ;
     ] ;
     .
 
 # ------------------------------------------------------------
 # cdi:IdentifierComponent / cdi:DimensionComponent
 #
-# The JSON Schema makes cdif:isDefinedBy_Variable a
+# The JSON Schema makes cdif:isDefinedByVariable a
 # required property on these two component subclasses (it is
 # optional on the others). These shapes mirror that.
 # ------------------------------------------------------------
@@ -57,10 +56,10 @@ cdifd:cdifIdentifierComponentShape
     sh:targetClass cdi:IdentifierComponent ;
 
     sh:property [
-        sh:path cdif:isDefinedBy_Variable ;
+        sh:path cdif:isDefinedByVariable ;
         sh:minCount 1 ;
         sh:severity sh:Violation ;
-        sh:message "A cdi:IdentifierComponent must carry cdif:isDefinedBy_Variable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+        sh:message "A cdi:IdentifierComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
     ] ;
     .
 
@@ -69,9 +68,106 @@ cdifd:cdifDimensionComponentShape
     sh:targetClass cdi:DimensionComponent ;
 
     sh:property [
-        sh:path cdif:isDefinedBy_Variable ;
+        sh:path cdif:isDefinedByVariable ;
         sh:minCount 1 ;
         sh:severity sh:Violation ;
-        sh:message "A cdi:DimensionComponent must carry cdif:isDefinedBy_Variable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+        sh:message "A cdi:DimensionComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+    ] ;
+    .
+
+# ------------------------------------------------------------
+# cdif:qualifies must not point at another AttributeComponent.
+#
+# An AttributeComponent qualifies the component whose observations it
+# supplements, so another AttributeComponent is not a case the model is
+# describing. The JSON Schema says this by listing the five non-Attribute
+# components as the inline targets of cdif:qualifies (schema.yaml,
+# $defs/AttributeComponent), which closes the inline case completely.
+#
+# It cannot close the reference case. An objectReference is a sealed {@id}
+# and carries nothing but the identifier, so a reference naming an
+# AttributeComponent satisfies that branch and validates. Deciding what an
+# @id points at needs the assembled graph, which is this file's job -- the
+# same split as cdif:refersTo above, where JSON Schema types the reference
+# and SHACL checks what it resolves to.
+#
+# The target selects the OBJECTS of cdif:qualifies -- the components being
+# qualified -- so it establishes context without reading rdf:type, the
+# property under test. A target selected by the constraint's own property
+# cannot fail; cdifd:xasAnalysisLocationClassified exists because of that.
+#
+# A bare reference to a node the graph does not describe passes on purpose:
+# sh:not [sh:class ...] cannot show an untyped node is an AttributeComponent,
+# and failing a dangling reference is a different claim that would need its
+# own message. This rule reports only what it can actually demonstrate.
+# ------------------------------------------------------------
+
+cdifd:cdifQualifiesTargetShape
+    a sh:NodeShape ;
+    sh:targetObjectsOf cdif:qualifies ;
+    sh:severity sh:Violation ;
+    sh:not [
+        sh:class cdi:AttributeComponent ;
+    ] ;
+    sh:message "cdif:qualifies must not point at another cdi:AttributeComponent: its target is the component whose observations are being qualified. The JSON Schema enforces this for an inline target; this shape covers a target given as an {@id} reference." ;
+    .
+
+# ------------------------------------------------------------
+# cdif:role on a variable vs the type of the component that names it (review F5)
+#
+# A variable's cdif:role and the type of a component that references it state the
+# same fact twice. Within a structure the component type governs (see the
+# cdif:role description in cdifInstanceVariable/schema.yaml); this advisory reports
+# a variable whose role disagrees with it. Mapping: UnitIdentifier =
+# IdentifierComponent, Measure = MeasureComponent, Attribute = AttributeComponent,
+# Dimension = DimensionComponent, Descriptor = VariableDescriptorComponent,
+# ReferenceVariable = VariableValueComponent. A variable with no cdif:role is not
+# checked: the property is optional.
+#
+# The variable is reached two ways: cdif:isDefinedByVariable naming it directly, or
+# naming a RepresentedVariable that the role-carrying InstanceVariable defers to
+# (cdif:isDefinedByRepresentedVariable). A VariableDescriptorComponent names a
+# cdi:DescriptorVariable through cdif:isDefinedByDescriptorVariable, and that class
+# declares no cdif:role; isDefinedByVariable is disallowed on that component, so
+# the Descriptor row fires only on a record the JSON Schema already rejects. It is
+# kept so the mapping here stays complete. A Warning, because the schema cannot express
+# the agreement and the role is advisory. The severity sits on the node shape:
+# inside an sh:sparql constraint it is not a SHACL term and is ignored.
+# Measured 2026-12-01: 5126 component/role pairs in the converters corpus, 0
+# disagreements; mBB, geochem, XAS-CDIF and the release clones carry no role on a
+# variable that a component names.
+# ------------------------------------------------------------
+cdifd:componentRoleAgreementShape
+    a sh:NodeShape ;
+    sh:targetClass cdi:IdentifierComponent , cdi:MeasureComponent , cdi:AttributeComponent ,
+        cdi:DimensionComponent , cdi:VariableDescriptorComponent , cdi:VariableValueComponent ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        sh:message "The variable this component names has cdif:role \"{?role}\", but the component is a {?ctype}, which corresponds to role \"{?expected}\". Within a data structure the component type governs: correct the variable's cdif:role or remove it." ;
+        sh:select """
+            SELECT $this ?value ?role ?ctype ?expected WHERE {
+                # No VALUES: SHACL forbids it in a SPARQL constraint (pyshacl then fails
+                # the whole validation, not just this shape).
+                $this a ?ct .
+                BIND ( IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/IdentifierComponent>, "UnitIdentifier",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/MeasureComponent>, "Measure",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/AttributeComponent>, "Attribute",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/DimensionComponent>, "Dimension",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableDescriptorComponent>, "Descriptor",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableValueComponent>, "ReferenceVariable",
+                       "")))))) AS ?expected )
+                FILTER ( ?expected != "" )
+                BIND ( REPLACE(STR(?ct), "^http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/", "cdi:") AS ?ctype )
+                {
+                    $this <https://w3id.org/cdif/isDefinedByVariable> ?value .
+                    ?value <https://w3id.org/cdif/role> ?role .
+                } UNION {
+                    $this <https://w3id.org/cdif/isDefinedByVariable> ?rv .
+                    ?value <https://w3id.org/cdif/isDefinedByRepresentedVariable> ?rv ;
+                           <https://w3id.org/cdif/role> ?role .
+                }
+                FILTER ( STR(?role) != ?expected )
+            }
+        """ ;
     ] ;
     .

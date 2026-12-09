@@ -70,8 +70,6 @@ export function correctDefaults(defaults) {
   return { ...defaults, 'schema:inLanguage': 'en' };
 }
 
-// A defect: a new variable's description starts as the word "missing", which is then saved and
-// submitted as if the author had written it.
 export function correctSchema(schema) {
   const out = structuredClone(schema);
   // A choice made here: a keyword may be text or a term from a vocabulary, as the profile
@@ -84,7 +82,5 @@ export function correctSchema(schema) {
   if (dist?.['@type']) {
     dist['@type'] = { type: 'string', enum: ['schema:DataDownload', 'schema:WebAPI'], default: 'schema:DataDownload' };
   }
-  const description = out.properties?.['schema:variableMeasured']?.items?.properties?.['schema:description'];
-  if (description?.default === 'missing') delete description.default;
   return out;
 }

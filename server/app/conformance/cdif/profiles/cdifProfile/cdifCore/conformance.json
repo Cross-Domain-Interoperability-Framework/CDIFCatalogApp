@@ -2,7 +2,7 @@
   "$schema": "https://w3id.org/cdif/schema/conformance-declaration/0.1",
   "conformsTo": "https://w3id.org/cdif/core/2.0",
   "title": "CDIF Core profile",
-  "description": "The baseline described-dataset class: a schema:Dataset (not the catalog record) carrying a name and an identifier. Structural validity is the JSON Schema's job, so there is no content SHACL gate.",
-  "presence": "ASK {\n  ?d a schema:Dataset ; schema:name ?n ; schema:identifier ?i .\n  FILTER NOT EXISTS { ?d schema:additionalType dcat:CatalogRecord }\n}",
+  "description": "A described dataset with every property cdifCore's schema.yaml requires: an IRI, a schema:Dataset (not the catalog record) with name, identifier, dateModified and a catalog record in subjectOf (its @id, @type, additionalType dcat:CatalogRecord and about; not dcterms:conformsTo, the claim detection is compared with), license or conditionsOfAccess, url or distribution, and a landing page when a bundle distribution has no contentUrl. @context is JSON syntax, not RDF, so only the JSON Schema checks it. Structural validity beyond presence is the JSON Schema's job, so there is no content SHACL gate.",
+  "presence": "ASK {\n  ?d a schema:Dataset ; schema:name ?n ; schema:identifier ?i ;\n     schema:dateModified ?m ; schema:subjectOf ?r .\n  FILTER (isIRI(?d))\n  FILTER NOT EXISTS { ?d schema:additionalType dcat:CatalogRecord }\n  ?r a ?rt ; schema:additionalType dcat:CatalogRecord ; schema:about ?a .\n  FILTER (isIRI(?r))\n  FILTER EXISTS { { ?d schema:license ?l } UNION { ?d schema:conditionsOfAccess ?l } }\n  FILTER EXISTS { { ?d schema:url ?u } UNION { ?d schema:distribution ?x } }\n  FILTER NOT EXISTS {\n      ?d schema:distribution ?b . ?b a schema:Collection .\n      FILTER NOT EXISTS { ?b schema:contentUrl ?bu }\n      FILTER NOT EXISTS { ?d schema:url ?du }\n  }\n}",
   "validityShapes": null
 }

@@ -3,140 +3,23 @@
 @prefix sh:          <http://www.w3.org/ns/shacl#> .
 @prefix xsd:         <http://www.w3.org/2001/XMLSchema#> .
 @prefix schema:      <http://schema.org/>.
+@prefix skos:        <http://www.w3.org/2004/02/skos/core#> .
 @prefix owl:        <http://www.w3.org/2002/07/owl#> .
 @prefix cdifd:      <https://cdif.org/validation/0.1/shacl#> .
 @prefix cdi:        <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>.
 @prefix cdif:       <https://w3id.org/cdif/> .
 @prefix xas:        <https://w3id.org/cdif/xas/>.
-@base <https://www.ogc.org/rules/template/> .
 
-cdifd:CDIFInstanceVariableShape
-    a sh:NodeShape;
-    sh:target [
-	  a sh:SPARQLTarget ;
-	  sh:prefixes (
-         [ sh:prefix "schema" ; sh:namespace "http://schema.org/" ]
-         [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-         [ sh:prefix "ex" ; sh:namespace "https://example.org/" ]
-       );
-      sh:select  """
-      PREFIX schema: <http://schema.org/>
-      PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
-      SELECT DISTINCT ?this
-        WHERE {
-          ?this a schema:PropertyValue .
-          # Exclude PropertyValue nodes used as identifiers / sameAs / propertyID
-          # values - these carry value/url/propertyID, not a measured-variable name.
-          FILTER NOT EXISTS { ?ip schema:identifier ?this . }
-          FILTER NOT EXISTS { ?ip schema:sameAs ?this . }
-          FILTER NOT EXISTS { ?ip schema:propertyID ?this . }
-          FILTER (
-            # Target if the node is a value of schema:variableMeasured, OR is
-            # explicitly typed cdi:InstanceVariable (the DataDescription marker),
-            # OR is a top-level standalone PropertyValue with no incoming refs.
-            EXISTS { ?s schema:variableMeasured ?this . }
-            ||
-            EXISTS { ?this a cdi:InstanceVariable . }
-            ||
-            NOT EXISTS { ?s ?p ?this . }
-          )
-        }""";
-	] ;
-	# Presence and value are separate shapes so a missing propertyID does not
-	# report as a malformed one. Until 2026-11-06 one sh:message covered both
-	# sh:minCount and the sh:or below, so a variable carrying no propertyID was
-	# told its value had the wrong form.
-	sh:property [
-        sh:path schema:propertyID;
-        sh:minCount 1 ;
-        sh:severity sh:Warning ;
-        sh:message "a variable should carry a schema:propertyID identifying the concept it measures." ;
-	] ;
-	sh:property [
-        sh:path schema:propertyID;
-        sh:severity sh:Warning ;
-        sh:or (
-            [sh:nodeKind sh:IRI]
-            [sh:datatype xsd:string ;
-               sh:minLength 5 ]
-            [sh:class schema:DefinedTerm ;
-              sh:property [
-             	sh:path schema:identifier;
-             	sh:minCount 1 ;
-             	sh:or (
-             	    [sh:nodeKind sh:IRI]
-                     [sh:datatype xsd:string ;
-                             sh:minLength 5 ]
-             	    [ sh:and (
-             	      [sh:class schema:PropertyValue ]
-                 	  [sh:or (
-                             [sh:property [
-                                 sh:path schema:value ;
-                                 sh:minCount 1 ;
-                                 sh:datatype xsd:string ;
-                                 sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided."
-                             ] ]
-                             [sh:property [
-                                 sh:path schema:url ;
-                                 sh:minCount 1 ;
-                                 sh:datatype xsd:string ;
-                                 # sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$";
-                                 sh:pattern "^https?:\\/\\/[^\\s]+$" ;
-                                 sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..."]
-                                 ]
-                             );
-                            ]  # or
-             	        )  # and
-             	        ]);
-             	    sh:message "a defined term should have an identifier that is a resolvable URI" ;
-             	    ];
-                  ] # end defined term rule
-        );
-        sh:message "a propertID must be a uri reference, a name string, or a schema:DefinedTerm";
-     ]; # end propertyID rule
-        	
-    sh:property cdifd:name2RequiredProperty;
-    sh:property cdifd:name2Property;
-    sh:property [
-       sh:path schema:description;
-       sh:datatype xsd:string ;
-        sh:minLength 10;
-        sh:severity sh:Info;
-        sh:minCount 1;
-        sh:message "a variableMeasured should have a text description explaining the variable"
-    ]
-  .
-  
-cdifd:name2RequiredProperty
-# Violation if schema:name is missing or an empty string.
-    a sh:PropertyShape ;
-    sh:path schema:name;
-	sh:minCount 1 ;
-    sh:datatype xsd:string ;
-	sh:minLength 1 ;
-    sh:message "cdi:InstanceVariable must have a non-empty schema:name."
-    .
-
-cdifd:name2Property
-# Warning (not Violation) if the variable name is fewer than 3 characters.
-# Short scientific channel names like 'I', 'I0', 'It' are legitimate; this is a soft hint.
-    a sh:PropertyShape ;
-    sh:path schema:name;
-    sh:datatype xsd:string ;
-	sh:minLength 3 ;
-	sh:severity sh:Warning ;
-    sh:message "variable name is <3 characters, is this name useful?"
-    .
+# The propertyID, name and description checks on a variable live in
+# variableMeasured/rules.shacl (cdifd:CDIFVariableMeasuredShape), whose target also
+# selects cdi:InstanceVariable nodes. This block $refs variableMeasured, so its bundle
+# always carries that shape. Until 2026-12-01 a CDIFInstanceVariableShape here
+# repeated them, so every finding was reported twice (review SH-3.4).
 
 cdifd:QualifiesRequiredForAttributeShape
     a sh:NodeShape ;
     sh:target [
         a sh:SPARQLTarget ;
-        sh:prefixes (
-            [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-            [ sh:prefix "cdif" ; sh:namespace "https://w3id.org/cdif/" ]
-            [ sh:prefix "schema" ; sh:namespace "http://schema.org/" ]
-        ) ;
         sh:select """
             PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
@@ -173,11 +56,6 @@ cdifd:QualifiesCoherenceShape
     sh:severity sh:Warning ;
     sh:target [
         a sh:SPARQLTarget ;
-        sh:prefixes (
-            [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-            [ sh:prefix "cdif" ; sh:namespace "https://w3id.org/cdif/" ]
-            [ sh:prefix "schema" ; sh:namespace "http://schema.org/" ]
-        ) ;
         sh:select """
             PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
@@ -190,11 +68,6 @@ cdifd:QualifiesCoherenceShape
     ] ;
     sh:sparql [
         a sh:SPARQLConstraint ;
-        sh:prefixes (
-            [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-            [ sh:prefix "cdif" ; sh:namespace "https://w3id.org/cdif/" ]
-            [ sh:prefix "schema" ; sh:namespace "http://schema.org/" ]
-        ) ;
         sh:select """
             PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
@@ -215,11 +88,6 @@ cdifd:QualifiesNotAllowedWithoutAttributeShape
     a sh:NodeShape ;
     sh:target [
         a sh:SPARQLTarget ;
-        sh:prefixes (
-            [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-            [ sh:prefix "cdif" ; sh:namespace "https://w3id.org/cdif/" ]
-            [ sh:prefix "schema" ; sh:namespace "http://schema.org/" ]
-        ) ;
         sh:select """
             PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
@@ -251,40 +119,18 @@ cdifd:CDIFxasInstanceVariableShape
 	  [sh:nodeKind sh:IRI ] 
 	  [sh:datatype xsd:string;  
          sh:minLength 1 ]
-	  [sh:class schema:DefinedTerm ;
- 	    sh:property [
-     	sh:path schema:identifier;
-     	sh:minCount 1 ;
-     	sh:or ( 
-     	 [sh:datatype xsd:string;  
-               sh:minLength 5 ]
-     	 [
-    	     sh:and (
-    	      [sh:class schema:PropertyValue ]
-        	  [sh:or (
-                    [sh:property [
-                        sh:path schema:value ;
-                       sh:minCount 1 ;
-                       sh:datatype xsd:string ;
-                       sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided."
-                   ] ]
-                   [sh:property [
-                       sh:path schema:url ;
-                       sh:minCount 1 ;
-                       sh:datatype xsd:string ;
-                       # sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$";
-                       sh:pattern "^https?:\\/\\/[^\\s]+$" ;
-                       sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..."]
-                       ] 
-                   );
-           ]
-   	  )]);
-   	  sh:message "a defined term should have an identifier that is a resolvable URI" ; 
-		];
-	]
+	  # An inline skos:Concept, which cdifConceptOrTermOrString permits; the skosConcept
+	  # shapes check the concept itself. Until 2026-12-02 only one identified by an @id
+	  # passed (through the IRI branch), and a blank-node concept drew a Warning the
+	  # JSON Schema did not raise (review SH-2.4-pdtConcept).
+	  [sh:class skos:Concept ]
+	  # Any schema:DefinedTerm (review SH-1.7-pdt). Until 2026-12-02 this branch
+	  # also demanded a schema:identifier, while cdifConceptOrTermOrString accepts a
+	  # DefinedTerm identified by a name, an identifier or a termCode.
+	  [sh:class schema:DefinedTerm ]
    );
    sh:severity sh:Warning ;
-   sh:message "a cdif:physicalDataType must be an IRI, a non-empty string, or a schema:DefinedTerm carrying an identifier." ;
+   sh:message "a cdif:physicalDataType must be an IRI, a non-empty string, a skos:Concept, or a schema:DefinedTerm." ;
 ] ;
   # Presence and value are separate property shapes so the two failures no
   # longer share one message: until 2026-11-06 a single shape carried
@@ -295,57 +141,53 @@ cdifd:CDIFxasInstanceVariableShape
   # property as cdifConceptOrTermOrString, whose string branch carries no
   # length constraint at all, so 5 was a SHACL-only invention. A vocabulary
   # check belongs in an sh:in listing the accepted tokens, not in a length.
+  # Optional but recommended: absence is a Warning, never a Violation.
   sh:property [
    sh:path cdif:physicalDataType;
    sh:minCount 1 ;
    sh:severity sh:Warning ;
-   sh:message "for cdi InstanceVariable a physical data type should be provided." ;
+   sh:message "cdif:physicalDataType is recommended (optional) on a cdi:InstanceVariable; none is given." ;
 ]  # END xasInstanceVariable shape
 .
 
 # InstanceVariable is a DDI-CDI RepresentedVariable subclass and MAY carry
 # RepresentedVariable-level properties inline -- UNLESS it defers to a separate
-# RepresentedVariable via cdif:isDefinedBy_RepresentedVariable, in which case
+# RepresentedVariable via cdif:isDefinedByRepresentedVariable, in which case
 # those properties are defined once there and must not be duplicated (a copy
 # could diverge). Only represented-variable-level *semantic* properties are
 # forbidden; instance-level identity/labels (name, displayLabel, descriptiveText,
 # identifier, simpleUnitOfMeasure) remain allowed on the InstanceVariable.
 cdifd:InstanceVariableRepresentedVariableExclusivityShape
     a sh:NodeShape ;
-    sh:severity sh:Violation ;
     sh:target [
         a sh:SPARQLTarget ;
-        sh:prefixes (
-            [ sh:prefix "cdi" ; sh:namespace "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/" ]
-            [ sh:prefix "cdif" ; sh:namespace "https://w3id.org/cdif/" ]
-        ) ;
         sh:select """
             PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             SELECT DISTINCT ?this
             WHERE {
                 ?this a cdi:InstanceVariable .
-                ?this cdif:isDefinedBy_RepresentedVariable ?rv .
+                ?this cdif:isDefinedByRepresentedVariable ?rv .
                 FILTER ( isIRI(?rv) || isBlank(?rv) )
             }""" ;
     ] ;
-    sh:property [ sh:path cdi:takesSubstantiveValuesFrom ; sh:maxCount 0 ;
-        sh:message "cdi:takesSubstantiveValuesFrom is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ] ;
-    sh:property [ sh:path cdi:takesSentinelValuesFrom ; sh:maxCount 0 ;
-        sh:message "cdi:takesSentinelValuesFrom is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ] ;
+    sh:property [ sh:path cdif:takesSubstantiveValuesFrom ; sh:maxCount 0 ;
+        sh:message "cdif:takesSubstantiveValuesFrom is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ] ;
+    sh:property [ sh:path cdif:takesSentinelValuesFrom ; sh:maxCount 0 ;
+        sh:message "cdif:takesSentinelValuesFrom is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ] ;
     sh:property [ sh:path cdif:hasIntendedDataType ; sh:maxCount 0 ;
-        sh:message "cdif:hasIntendedDataType is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+        sh:message "cdif:hasIntendedDataType is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
     sh:property [ sh:path cdif:describedUnitOfMeasure ; sh:maxCount 0 ;
-        sh:message "cdif:describedUnitOfMeasure is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+        sh:message "cdif:describedUnitOfMeasure is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
     sh:property [ sh:path cdif:unitOfMeasureKind ; sh:maxCount 0 ;
-        sh:message "cdif:unitOfMeasureKind is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
-    sh:property [ sh:path cdi:measures ; sh:maxCount 0 ;
-        sh:message "cdi:measures is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+        sh:message "cdif:unitOfMeasureKind is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+    sh:property [ sh:path cdif:measures ; sh:maxCount 0 ;
+        sh:message "cdif:measures is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
     sh:property [ sh:path cdif:externalDefinition ; sh:maxCount 0 ;
-        sh:message "cdif:externalDefinition is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
-    sh:property [ sh:path cdif:uses_Concept ; sh:maxCount 0 ;
-        sh:message "cdif:uses_Concept is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+        sh:message "cdif:externalDefinition is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
+    sh:property [ sh:path cdif:usesConcept ; sh:maxCount 0 ;
+        sh:message "cdif:usesConcept is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ] ;
     sh:property [ sh:path cdif:definition ; sh:maxCount 0 ;
-        sh:message "cdif:definition is a RepresentedVariable property; when cdif:isDefinedBy_RepresentedVariable is set it must not be duplicated on the InstanceVariable." ]
+        sh:message "cdif:definition is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ]
     .
 
