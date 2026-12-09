@@ -8,14 +8,16 @@ for the repository the file came from.
 
 | Folder | Repository | Commit | Files |
 |---|---|---|---|
-| `cdif/` | Cross-Domain-Interoperability-Framework/metadataBuildingBlocks | `75973888dc` | 7 `conformance.json` and 3 `cdifDataType/<block>/rules.shacl`, copied unchanged. The same commit as `app/profiles`. |
-| `cdif/` | the same | **not committed there yet** | 4 drafts: `cdifAccess`, `cdifCodelist`, `cdifConceptScheme`, `xasProperties/xasCore`. |
+| `cdif/` | Cross-Domain-Interoperability-Framework/metadataBuildingBlocks | tag `snapshot-2026-12-08` (`c9478bec81`) | 10 `conformance.json` and 3 `cdifDataType/<block>/rules.shacl`, copied unchanged. The same tag as `app/profiles`. Includes `cdifAccess`, `cdifCodelist` and `cdifConceptScheme`, now committed upstream (they still say "DRAFT; not reviewed" in their own descriptions). |
+| `cdif/` | the same | **not committed there yet** | 1 draft: `xasProperties/xasCore`. The tag ships an `xasCore` schema and example but no `conformance.json`, so this file stays a local draft. |
 | `dde/` | usgin/ddeBuildingBlocks | **not committed there yet** (drafted against `9c05794`) | 11 drafts, one per profile in `profiles/DDEProfiles`. |
 | `geochem/` | amds-ldeo/geochemBuildingBlocks | `c4c5312551` | 66, copied unchanged. Generated there by `tools/build_conformance_sidecars.py`. |
 
-The drafts were written on 20 November 2026 and say "DRAFT" in their own description. They have
-not been reviewed in their home repositories. When they are committed there, copy the committed
-files over these and replace "not committed there yet" with the commit.
+`cdifAccess`, `cdifCodelist` and `cdifConceptScheme` were committed upstream by
+`snapshot-2026-12-08` and are now copied from it; they still carry "DRAFT; not reviewed" wording in
+their own descriptions. `xasProperties/xasCore` is still a local draft (the tag has no
+`conformance.json` for it). When it is committed upstream, copy the committed file over this one
+and replace "not committed there yet" with the commit.
 
 ## Known state
 

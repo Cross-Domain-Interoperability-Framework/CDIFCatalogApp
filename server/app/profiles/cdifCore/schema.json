@@ -9,19 +9,53 @@
       "description": "JSON-LD context declaring namespace prefixes used in the metadata record.",
       "properties": {
         "schema": {
-          "const": "http://schema.org/"
+          "const": "http://schema.org/",
+          "description": "Must be http://schema.org/ (http, not https). https://schema.org/ is a different IRI: under it schema:Dataset expands to a term no CDIF shape targets, and this const rejects it. Many generators emit an https schema.org context, so check it first when a record fails here (review G11)."
         },
         "dcterms": {
           "const": "http://purl.org/dc/terms/"
-        },
-        "spdx": {
-          "const": "http://spdx.org/rdf/terms#"
         },
         "dcat": {
           "const": "http://www.w3.org/ns/dcat#"
         },
         "prov": {
           "const": "http://www.w3.org/ns/prov#"
+        },
+        "spdx": {
+          "const": "http://spdx.org/rdf/terms#"
+        },
+        "skos": {
+          "const": "http://www.w3.org/2004/02/skos/core#"
+        },
+        "time": {
+          "const": "http://www.w3.org/2006/time#"
+        },
+        "xsd": {
+          "const": "http://www.w3.org/2001/XMLSchema#"
+        },
+        "rdf": {
+          "const": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        },
+        "odrl": {
+          "const": "http://www.w3.org/ns/odrl/2/"
+        },
+        "dqv": {
+          "const": "http://www.w3.org/ns/dqv#"
+        },
+        "geosparql": {
+          "const": "http://www.opengis.net/ont/geosparql#"
+        },
+        "sf": {
+          "const": "http://www.opengis.net/ont/sf#"
+        },
+        "cdi": {
+          "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+        },
+        "cdif": {
+          "const": "https://w3id.org/cdif/"
+        },
+        "wd": {
+          "const": "https://www.wikidata.org/entity/"
         }
       },
       "required": [
@@ -36,24 +70,10 @@
       "description": "The URI for the resource should be the @id value for the root of the JSON instance document tree. Must be an IRI (e.g. https://doi.org/..., urn:..., or a relative URI like #localid). Note that this identifier can be interpreted to identify the resource that is the subject of this metadata record, or the JSON-LD object that is the digital object containing the metadata information."
     },
     "@type": {
-      "description": "a schema.org Class that specifies the expected information content for the metadata record. The array must include at least one schema.org type value. Default is schema:Dataset.",
+      "description": "The types of the described resource. The array must include schema:Dataset. Further types may be added, from schema.org (e.g. schema:Collection, schema:SoftwareSourceCode, schema:Product) or from other vocabularies (e.g. dcat:Dataset), so a record can state its domain or catalogue types alongside the schema.org one. dcat:CatalogRecord is not one of them: a catalog record is marked by schema:additionalType {\"@id\": \"dcat:CatalogRecord\"}, never by @type.",
       "type": "array",
       "items": {
-        "type": "string",
-        "enum": [
-          "schema:CreativeWork",
-          "schema:SoftwareApplication",
-          "schema:SoftwareSourceCode",
-          "schema:Product",
-          "schema:WebAPI",
-          "schema:Dataset",
-          "schema:DigitalDocument",
-          "schema:Collection",
-          "schema:ImageObject",
-          "schema:DataCatalog",
-          "schema:DefinedTermSet",
-          "schema:MediaObject"
-        ]
+        "type": "string"
       },
       "default": [
         "schema:Dataset"
@@ -61,6 +81,14 @@
       "minItems": 1,
       "contains": {
         "const": "schema:Dataset"
+      },
+      "not": {
+        "contains": {
+          "enum": [
+            "dcat:CatalogRecord",
+            "http://www.w3.org/ns/dcat#CatalogRecord"
+          ]
+        }
       }
     },
     "schema:name": {
@@ -85,9 +113,8 @@
     "schema:additionalType": {
       "description": "identifiers for datatypes from other vocabularies (not schema.org) that apply to this metadata.",
       "type": "array",
-      "minItems": 0,
       "items": {
-        "$ref": "#/$defs/cdifConceptOrTermOrString"
+        "$ref": "#/$defs/additionalTypeValue"
       }
     },
     "schema:sameAs": {
@@ -122,16 +149,17 @@
     },
     "schema:dateModified": {
       "type": "string",
-      "description": "ISO8601 formatted date (and optional time if relevant) when Dataset was last updated"
+      "description": "ISO 8601 date (and optional time if relevant) when the Dataset was last updated; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
     },
     "schema:datePublished": {
       "type": "string",
-      "description": "ISO8601 formatted date (and optional time if relevant) when Dataset was made public."
+      "description": "ISO 8601 date (and optional time if relevant) when the Dataset was made public; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
     },
     "schema:conditionsOfAccess": {
       "description": "text statement of conditions for use and access; if an online resource documents the restrictions or a URI is used to identify the conditions, recommend using schema:CreativeWork to provide a label (name) and an identifier (URI or URL). ",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -150,7 +178,6 @@
     "schema:license": {
       "description": "legal statement of conditions for use and access; recommend using schema:CreativeWork to provide a label (name) for the license, and an identifier. Sources of license identifiers: https://opensource.org/licenses/, https://creativecommons.org/about/cclicenses/, https://spdx.org/licenses/, http://cor.esipfed.org/ont/earthcube/swl. If only a string is provided, it should be an identifier for the license, ideally a resolvable URI",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -158,7 +185,7 @@
           },
           {
             "$ref": "#/$defs/ObjectReference",
-            "description": "a reference to a license defintion"
+            "description": "a reference to a license definition"
           },
           {
             "$ref": "#/$defs/Reference"
@@ -177,7 +204,7 @@
       "items": {
         "anyOf": [
           {
-            "description": "schema to document file-based access to a resoruce via URL, based on schema.org/DataDownload",
+            "description": "schema to document file-based access to a resource via URL, based on schema.org/DataDownload",
             "type": "object",
             "properties": {
               "@id": {
@@ -216,7 +243,7 @@
                 "type": "array",
                 "description": "Domain-specific type classification for this distribution: what KIND of thing the file is, beyond its MIME type. schema:encodingFormat says how to parse the bytes; this says what they are. A plain string is accepted, but a schema:DefinedTerm carrying schema:inDefinedTermSet is preferred where the value comes from a controlled vocabulary, so the vocabulary travels with the data rather than being asserted only in a profile.",
                 "items": {
-                  "$ref": "#/$defs/cdifConceptOrTermOrString"
+                  "$ref": "#/$defs/additionalTypeValue"
                 }
               },
               "schema:contentSize": {
@@ -245,7 +272,10 @@
                     "type": "string",
                     "description": "Unit of measure, e.g. 'pixel'."
                   }
-                }
+                },
+                "required": [
+                  "schema:value"
+                ]
               },
               "schema:height": {
                 "type": "object",
@@ -269,7 +299,10 @@
                     "type": "string",
                     "description": "Unit of measure, e.g. 'pixel'."
                   }
-                }
+                },
+                "required": [
+                  "schema:value"
+                ]
               },
               "spdx:checksum": {
                 "type": "object",
@@ -289,7 +322,9 @@
                     "type": "string"
                   },
                   "spdx:checksumValue": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]+$",
+                    "description": "The checksum as hexadecimal digits."
                   }
                 },
                 "required": [
@@ -361,8 +396,8 @@
             ]
           },
           {
-            "title": "Direct data access to a resource via web servcie",
-            "description": "use schema.org Action to document url or url template and parameters to request data through a web accessible location. At this point, schema is set up for one action-- an HTTP Get that requests data. The url template parameters (in curly brackets '{}') specify query paramters to filter the source data, request particular output formats or other aspects of data.",
+            "title": "Direct data access to a resource via web service",
+            "description": "use schema.org Action to document url or url template and parameters to request data through a web accessible location. At this point, schema is set up for one action- an HTTP Get that requests data. The url template parameters (in curly brackets '{}') specify query paramters to filter the source data, request particular output formats or other aspects of data.",
             "type": "object",
             "properties": {
               "@type": {
@@ -381,96 +416,40 @@
                     "type": "string"
                   },
                   {
-                    "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
-                    "type": "object",
-                    "properties": {
-                      "@type": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        },
-                        "contains": {
-                          "const": "schema:DefinedTerm"
-                        },
-                        "minItems": 1
-                      },
-                      "schema:name": {
-                        "type": "string",
-                        "description": "text label for the term that is useful to human user"
-                      },
-                      "schema:identifier": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "$ref": "#/$defs/Identifier"
-                          }
-                        ]
-                      },
-                      "schema:inDefinedTermSet": {
-                        "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "$ref": "#/$defs/ObjectReference"
-                          }
-                        ]
-                      },
-                      "schema:termCode": {
-                        "type": "string",
-                        "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
-                      }
-                    },
-                    "allOf": [
-                      {
-                        "required": [
-                          "@type"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "required": [
-                              "schema:name"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "schema:identifier"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "schema:termCode"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/$defs/DefinedTerm"
                   }
                 ],
                 "description": "specify the kind of service. Ideally this should be a resolvable identifier. Currently there is no widely adopted registry for serviceType identifiers, in large part because services might be defined at different levels of granularity, and classifications might focus on function, data formats, thematic content, security, or other aspects of the service definition. For interoperability, there must be an external arrangement between data providers and consumers on the strings that will be used to specify service types."
               },
               "schema:termsOfService": {
                 "description": "Description of access privileges required to use the API, e.g. registration, licensing, payments. Note that access constraints applying to all distributions of the resource should be specified in the access constraints for the resource description as a whole.",
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "default": "not specified"
-                  },
-                  {
-                    "$ref": "#/$defs/Reference"
-                  }
-                ]
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "default": "not specified"
+                    },
+                    {
+                      "$ref": "#/$defs/ObjectReference",
+                      "description": "a reference to a terms-of-service document"
+                    },
+                    {
+                      "$ref": "#/$defs/Reference"
+                    }
+                  ]
+                },
+                "minItems": 1
               },
               "schema:documentation": {
                 "description": "a document that provides a machine-actionable description of a service instance. Examples include OpenAPI documents, OGC Capabilities documents. Software designed to utilise a particular service type will typically include functionality to parse such a description document and engage with the service endpoint. If such a document is available for the service instance providing the resource distribution, it should be included in the distribution metadata.",
-                "oneOf": [
+                "anyOf": [
                   {
                     "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/ObjectReference",
+                    "description": "a reference to the service description document"
                   },
                   {
                     "$ref": "#/$defs/Reference"
@@ -677,6 +656,7 @@
                     }
                   },
                   "required": [
+                    "@type",
                     "schema:name",
                     "schema:target"
                   ]
@@ -684,6 +664,7 @@
               }
             },
             "required": [
+              "@type",
               "schema:serviceType",
               "schema:potentialAction",
               "schema:termsOfService"
@@ -714,8 +695,7 @@
           },
           "schema:linkRelationship": {
             "$ref": "#/$defs/cdifConceptOrTermOrString",
-            "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for.",
-            "default": "missing"
+            "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for."
           },
           "schema:target": {
             "type": "object",
@@ -745,19 +725,23 @@
                 "type": "string",
                 "description": "registered MIME types are expected"
               }
-            }
+            },
+            "required": [
+              "@type",
+              "schema:url"
+            ]
           }
         },
         "required": [
           "@type",
-          "schema:linkRelationship"
+          "schema:linkRelationship",
+          "schema:target"
         ]
       }
     },
     "schema:publishingPrinciples": {
       "description": "FDOF digitalObjectMutability, RDA digitalObjectPolicy, FDOF PersistencyPolicy. Policies related to maintenance, update, expected time to live. If an online resource documents the policies or a URI is used to identify the conditions, recommend using schema:CreativeWork to provide a label (name) and an identifier (URI or URL).",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -781,12 +765,41 @@
       }
     },
     "schema:creator": {
-      "description": "author or orginator of intellectual content of dataset. Uset the JSON-LD @list construct to preserve author order. Use contributor with the Role property to specify other roles related to creation or stewardship of the resource.",
-      "type": "object",
-      "properties": {
-        "@list": {
+      "description": "Author or originator of the intellectual content of the dataset: one or more agents, each a Person, an Organization or an @id reference. Either a JSON-LD @list object holding the agents (use it when author order matters, since a plain JSON array is unordered in RDF) or a plain array of agents. A single agent is still written as an array of one. Use contributor with the Role property to specify other roles related to creation or stewardship of the resource.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "@list": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "One creator of the dataset.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ObjectReference",
+                    "description": "a identifier for an agent defined in this metadata, or externally; must be dereferenceable"
+                  },
+                  {
+                    "$ref": "#/$defs/Person"
+                  },
+                  {
+                    "$ref": "#/$defs/Organization"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "@list"
+          ],
+          "additionalProperties": false
+        },
+        {
           "type": "array",
+          "minItems": 1,
           "items": {
+            "description": "One creator of the dataset.",
             "anyOf": [
               {
                 "$ref": "#/$defs/ObjectReference",
@@ -801,7 +814,7 @@
             ]
           }
         }
-      }
+      ]
     },
     "schema:contributor": {
       "description": "other parties who played a role in production of dataset",
@@ -819,7 +832,7 @@
             "$ref": "#/$defs/Organization"
           },
           {
-            "description": "For more granularity on how a person contributed to a Dataset, use schema:Role. The schema.org documentation does not state that the Role type is an expected data type of author, creator and contributor, but that is addressed in this blog post (http://blog.schema.org/2014/06/introducing-role.html). see https://github.com/ESIPFed/science-on-schema.org/blob/develop/guides/Dataset.md#roles-of-people",
+            "description": "For more granularity on how a person contributed to a Dataset, use schema:Role. The schema.org documentation does not state that the Role type is an expected data type of author, creator and contributor, but that is addressed in this blog post (http://blog.schema.org/2014/06/introducing-role.html). see https://github.com/ESIPFed/science-on-schema.org/blob/develop/guides/Dataset.md#roles-of-people. The Role holds the agent under the property it sits under, as schema.org's Role pattern and validator.schema.org require -- schema:contributor inside a contributor Role, schema:agent inside an activity's agent Role, schema:participant inside a participant Role. At least one is required.",
             "type": "object",
             "properties": {
               "@type": {
@@ -839,24 +852,35 @@
                 "$ref": "#/$defs/cdifConceptOrTermOrString"
               },
               "schema:contributor": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/ObjectReference",
-                    "description": "IRI reference to a Person or Organization defined elsewhere"
-                  },
-                  {
-                    "$ref": "#/$defs/Person"
-                  },
-                  {
-                    "$ref": "#/$defs/Organization"
-                  }
-                ]
+                "$ref": "#/$defs/RoleFiller"
+              },
+              "schema:agent": {
+                "$ref": "#/$defs/RoleFiller"
+              },
+              "schema:participant": {
+                "$ref": "#/$defs/RoleFiller"
               }
             },
             "required": [
               "@type",
-              "schema:roleName",
-              "schema:contributor"
+              "schema:roleName"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "schema:contributor"
+                ]
+              },
+              {
+                "required": [
+                  "schema:agent"
+                ]
+              },
+              {
+                "required": [
+                  "schema:participant"
+                ]
+              }
             ]
           }
         ]
@@ -919,8 +943,15 @@
             "minItems": 1
           },
           "schema:identifier": {
-            "$ref": "#/$defs/Identifier",
-            "description": "identifier for a particular grant"
+            "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization (review IG-1.1-grantIdentifier).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Identifier"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "schema:description": {
             "type": "string",
@@ -1034,7 +1065,7 @@
     },
     "schema:subjectOf": {
       "type": "object",
-      "description": "see https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
+      "description": "A catalog record, the metadata about a CDIF description. It is typed schema:Dataset and marked as a catalog record by the IRI reference {\"@id\": \"dcat:CatalogRecord\"} in schema:additionalType. dcat:CatalogRecord is never an @type, on this node or any other (review G1). See https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
       "properties": {
         "@type": {
           "type": "array",
@@ -1044,13 +1075,21 @@
           "contains": {
             "const": "schema:Dataset"
           },
+          "not": {
+            "contains": {
+              "enum": [
+                "dcat:CatalogRecord",
+                "http://www.w3.org/ns/dcat#CatalogRecord"
+              ]
+            }
+          },
           "minItems": 1
         },
         "schema:additionalType": {
           "type": "array",
-          "description": "additional type assertions for the catalog record node. dcat:CatalogRecord is required.",
+          "description": "Additional type assertions for the catalog record node. Must include the IRI reference {\"@id\": \"dcat:CatalogRecord\"}. The string \"dcat:CatalogRecord\" does not count: in JSON-LD a string is a literal, not the dcat:CatalogRecord class, so it would not mark the node as a catalog record. Other types may be added, also as IRI references.",
           "items": {
-            "$ref": "#/$defs/cdifConceptOrTermOrString"
+            "$ref": "#/$defs/ObjectReference"
           },
           "contains": {
             "type": "object",
@@ -1070,6 +1109,10 @@
           "type": "string",
           "description": "identifier for the metadata record"
         },
+        "schema:description": {
+          "type": "string",
+          "description": "Free-text description of the metadata record -- what it is and where it came from, not the resource it describes. Declared so the property the implementation guide documents is type-checked (review IG-1.1-crDescription)."
+        },
         "schema:about": {
           "$ref": "#/$defs/ObjectReference",
           "description": "this must be the @id value of the node containing the resource description metadata"
@@ -1081,7 +1124,7 @@
             "description": "uri for specifications that this metadata record conforms to"
           },
           "minItems": 1,
-          "description": "uri for specifications that this metadata record conforms to. Minimimally should specify uri for CDIF discovery profile."
+          "description": "uri for specifications that this metadata record conforms to. Minimally should specify uri for CDIF discovery profile."
         },
         "schema:maintainer": {
           "description": "Identification of the agent that maintains the metadata, with contact information. Should include person name and affiliation, or position name and affiliation, or just organization name. e-mail address is preferred contact information.",
@@ -1095,9 +1138,9 @@
           ]
         },
         "schema:sdDatePublished": {
-          "description": "date of most recent update to the metadata content",
+          "description": "ISO 8601 date of the most recent update to the metadata content; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
           "type": "string",
-          "format": "date"
+          "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
         },
         "schema:includedInDataCatalog": {
           "type": "object",
@@ -1260,75 +1303,7 @@
               "description": "reference to a skos concept for the data type"
             },
             {
-              "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
-              "type": "object",
-              "properties": {
-                "@type": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  },
-                  "contains": {
-                    "const": "schema:DefinedTerm"
-                  },
-                  "minItems": 1
-                },
-                "schema:name": {
-                  "type": "string",
-                  "description": "text label for the term that is useful to human user"
-                },
-                "schema:identifier": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "$ref": "#/$defs/Identifier"
-                    }
-                  ]
-                },
-                "schema:inDefinedTermSet": {
-                  "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "$ref": "#/$defs/ObjectReference"
-                    }
-                  ]
-                },
-                "schema:termCode": {
-                  "type": "string",
-                  "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
-                }
-              },
-              "allOf": [
-                {
-                  "required": [
-                    "@type"
-                  ]
-                },
-                {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "schema:name"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "schema:identifier"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "schema:termCode"
-                      ]
-                    }
-                  ]
-                }
-              ]
+              "$ref": "#/$defs/DefinedTerm"
             },
             {
               "$ref": "#/$defs/Concept"
@@ -1352,8 +1327,90 @@
       ],
       "additionalProperties": false
     },
+    "DefinedTerm": {
+      "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "schema:DefinedTerm"
+          },
+          "minItems": 1
+        },
+        "schema:name": {
+          "type": "string",
+          "description": "text label for the term that is useful to human user"
+        },
+        "schema:identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Identifier"
+            }
+          ]
+        },
+        "schema:inDefinedTermSet": {
+          "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference"
+            }
+          ]
+        },
+        "schema:termCode": {
+          "type": "string",
+          "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+        },
+        "schema:about": {
+          "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "required": [
+            "@type"
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "schema:name"
+              ]
+            },
+            {
+              "required": [
+                "schema:identifier"
+              ]
+            },
+            {
+              "required": [
+                "schema:termCode"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "Identifier": {
-      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. The JSON Schema implementation permits the property value\nto be EITHER a plain string (interpreted as the bare identifier value) OR a\nfull schema:PropertyValue object (with explicit @type, propertyID, value).\nConsumers should accept either form.\n",
+      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
       "type": "object",
       "properties": {
         "@type": {
@@ -1587,7 +1644,8 @@
               "minItems": 1
             },
             "schema:email": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
             },
             "schema:url": {
               "type": "string",
@@ -1659,22 +1717,18 @@
           ],
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "schema:Organization",
-                  "schema:FundingAgency",
-                  "schema:Consortium",
-                  "schema:Corporation",
-                  "schema:EducationalOrganization",
-                  "schema:FundingScheme",
-                  "schema:GovernmentOrganization",
-                  "schema:NGO",
-                  "schema:Project",
-                  "schema:ResearchOrganization"
-                ]
-              }
+            "type": "string",
+            "enum": [
+              "schema:Organization",
+              "schema:FundingAgency",
+              "schema:Consortium",
+              "schema:Corporation",
+              "schema:EducationalOrganization",
+              "schema:FundingScheme",
+              "schema:GovernmentOrganization",
+              "schema:NGO",
+              "schema:Project",
+              "schema:ResearchOrganization"
             ]
           },
           "contains": {
@@ -1685,7 +1739,7 @@
         "schema:additionalType": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/cdifConceptOrTermOrString"
+            "$ref": "#/$defs/additionalTypeValue"
           }
         },
         "schema:name": {
@@ -1758,47 +1812,46 @@
         }
       ]
     },
+    "additionalTypeValue": {
+      "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/ObjectReference"
+        },
+        {
+          "$ref": "#/$defs/DefinedTerm"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Concept"
+            },
+            {
+              "type": "object",
+              "required": [
+                "@id"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "Concept": {
       "type": "object",
       "properties": {
         "@context": {
-          "description": "JSON-LD context declaring the skos namespace prefix. May be a single object or an array of strings and objects.",
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "skos": {
-                  "const": "http://www.w3.org/2004/02/skos/core#"
-                }
-              },
-              "required": [
-                "skos"
-              ]
-            },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "object"
-                  }
-                ]
-              },
-              "contains": {
-                "type": "object",
-                "properties": {
-                  "skos": {
-                    "const": "http://www.w3.org/2004/02/skos/core#"
-                  }
-                },
-                "required": [
-                  "skos"
-                ]
-              }
+          "description": "JSON-LD context (an object) declaring the skos namespace prefix.",
+          "type": "object",
+          "properties": {
+            "skos": {
+              "const": "http://www.w3.org/2004/02/skos/core#"
             }
+          },
+          "required": [
+            "skos"
           ]
         },
         "@id": {
@@ -1828,6 +1881,54 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/LanguageTaggedValue"
+              }
+            }
+          ]
+        },
+        "skos:altLabel": {
+          "description": "Alternative lexical labels (acronyms, abbreviations, spelling variants).",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:hiddenLabel": {
+          "description": "Labels accessible to free-text search but not displayed.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
               }
             }
           ]
@@ -1980,6 +2081,30 @@
             }
           ]
         },
+        "skos:example": {
+          "description": "Example of the use of this concept.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
         "skos:inScheme": {
           "description": "Concept scheme(s) this concept belongs to.",
           "anyOf": [
@@ -2035,6 +2160,90 @@
               }
             ]
           }
+        },
+        "skos:related": {
+          "description": "Associative (non-hierarchical) relations. Items are inline concept objects or @id references. Shaped like skos:broader/skos:narrower for consistency within this block. SKOS integrity condition S27 makes skos:related disjoint with the transitive closure of skos:broader; that is a graph-level constraint no JSON Schema can express, and rules.shacl does not yet assert it (it asserts only the reflexive skos:broader case).",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/Concept"
+              }
+            ]
+          }
+        },
+        "skos:exactMatch": {
+          "description": "Concepts in other schemes with equivalent meaning, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:closeMatch": {
+          "description": "Concepts in other schemes with sufficiently similar meaning to be interchangeable in some applications, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:broadMatch": {
+          "description": "Broader concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:narrowMatch": {
+          "description": "Narrower concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:relatedMatch": {
+          "description": "Associatively related concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
         }
       },
       "required": [
@@ -2042,6 +2251,21 @@
         "skos:prefLabel",
         "skos:definition",
         "skos:inScheme"
+      ]
+    },
+    "RoleFiller": {
+      "description": "The Person or Organization in this role.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObjectReference",
+          "description": "IRI reference to a Person or Organization defined elsewhere"
+        },
+        {
+          "$ref": "#/$defs/Person"
+        },
+        {
+          "$ref": "#/$defs/Organization"
+        }
       ]
     },
     "LanguageTaggedValue": {
@@ -2054,13 +2278,15 @@
         },
         "@language": {
           "type": "string",
-          "description": "BCP 47 language tag (e.g. en, fr, de)."
+          "description": "BCP 47 language tag (e.g. en, en-GB, zh-Hant-TW).",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
         }
       },
       "required": [
         "@value",
         "@language"
-      ]
+      ],
+      "additionalProperties": false
     }
   }
 }

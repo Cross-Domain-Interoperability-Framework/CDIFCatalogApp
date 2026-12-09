@@ -70,7 +70,7 @@ Technique and Quality Measurements. They were not opened in this pass.
 | Related Links help | Repository history ("Defined by schemaorgProperties/linkRole since 2026-09-23…") | Rewrite, upstream |
 | Publishing Principles help | "FDOF digitalObjectMutability, RDA digitalObjectPolicy…" | Rewrite, upstream |
 | Resource Type help | "a schema.org Class that specifies the expected information content…" | Hide the field |
-| Variables | A new entry starts with Description set to "missing" | Remove the default upstream |
+| Variables | A new entry starts with Description set to "missing" | Fixed upstream at snapshot-2026-12-08; the `corrections.js` override was removed |
 | Metadata Record tab | A field labeled "Type" with no explanation | Hide; server sets it |
 
 Help text comes from the schema descriptions, which were written for schema authors. Either the

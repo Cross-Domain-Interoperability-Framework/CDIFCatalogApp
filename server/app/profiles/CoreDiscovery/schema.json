@@ -9,13 +9,11 @@
       "description": "Additional JSON-LD namespace prefixes for discovery properties.",
       "properties": {
         "schema": {
-          "const": "http://schema.org/"
+          "const": "http://schema.org/",
+          "description": "Must be http://schema.org/ (http, not https). https://schema.org/ is a different IRI: under it schema:Dataset expands to a term no CDIF shape targets, and this const rejects it. Many generators emit an https schema.org context, so check it first when a record fails here (review G11)."
         },
         "dcterms": {
           "const": "http://purl.org/dc/terms/"
-        },
-        "spdx": {
-          "const": "http://spdx.org/rdf/terms#"
         },
         "dcat": {
           "const": "http://www.w3.org/ns/dcat#"
@@ -23,14 +21,41 @@
         "prov": {
           "const": "http://www.w3.org/ns/prov#"
         },
-        "geosparql": {
-          "const": "http://www.opengis.net/ont/geosparql#"
+        "spdx": {
+          "const": "http://spdx.org/rdf/terms#"
+        },
+        "skos": {
+          "const": "http://www.w3.org/2004/02/skos/core#"
+        },
+        "time": {
+          "const": "http://www.w3.org/2006/time#"
+        },
+        "xsd": {
+          "const": "http://www.w3.org/2001/XMLSchema#"
+        },
+        "rdf": {
+          "const": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        },
+        "odrl": {
+          "const": "http://www.w3.org/ns/odrl/2/"
         },
         "dqv": {
           "const": "http://www.w3.org/ns/dqv#"
         },
+        "geosparql": {
+          "const": "http://www.opengis.net/ont/geosparql#"
+        },
+        "sf": {
+          "const": "http://www.opengis.net/ont/sf#"
+        },
         "cdi": {
           "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+        },
+        "cdif": {
+          "const": "https://w3id.org/cdif/"
+        },
+        "wd": {
+          "const": "https://www.wikidata.org/entity/"
         }
       },
       "required": [
@@ -45,24 +70,10 @@
       "description": "The URI for the resource should be the @id value for the root of the JSON instance document tree. Must be an IRI (e.g. https://doi.org/..., urn:..., or a relative URI like #localid). Note that this identifier can be interpreted to identify the resource that is the subject of this metadata record, or the JSON-LD object that is the digital object containing the metadata information."
     },
     "@type": {
-      "description": "a schema.org Class that specifies the expected information content for the metadata record. The array must include at least one schema.org type value. Default is schema:Dataset.",
+      "description": "The types of the described resource. The array must include schema:Dataset. Further types may be added, from schema.org (e.g. schema:Collection, schema:SoftwareSourceCode, schema:Product) or from other vocabularies (e.g. dcat:Dataset), so a record can state its domain or catalogue types alongside the schema.org one. dcat:CatalogRecord is not one of them: a catalog record is marked by schema:additionalType {\"@id\": \"dcat:CatalogRecord\"}, never by @type.",
       "type": "array",
       "items": {
-        "type": "string",
-        "enum": [
-          "schema:CreativeWork",
-          "schema:SoftwareApplication",
-          "schema:SoftwareSourceCode",
-          "schema:Product",
-          "schema:WebAPI",
-          "schema:Dataset",
-          "schema:DigitalDocument",
-          "schema:Collection",
-          "schema:ImageObject",
-          "schema:DataCatalog",
-          "schema:DefinedTermSet",
-          "schema:MediaObject"
-        ]
+        "type": "string"
       },
       "default": [
         "schema:Dataset"
@@ -70,6 +81,14 @@
       "minItems": 1,
       "contains": {
         "const": "schema:Dataset"
+      },
+      "not": {
+        "contains": {
+          "enum": [
+            "dcat:CatalogRecord",
+            "http://www.w3.org/ns/dcat#CatalogRecord"
+          ]
+        }
       }
     },
     "schema:name": {
@@ -94,9 +113,8 @@
     "schema:additionalType": {
       "description": "identifiers for datatypes from other vocabularies (not schema.org) that apply to this metadata.",
       "type": "array",
-      "minItems": 0,
       "items": {
-        "$ref": "#/$defs/cdifConceptOrTermOrString"
+        "$ref": "#/$defs/additionalTypeValue"
       }
     },
     "schema:sameAs": {
@@ -131,16 +149,17 @@
     },
     "schema:dateModified": {
       "type": "string",
-      "description": "ISO8601 formatted date (and optional time if relevant) when Dataset was last updated"
+      "description": "ISO 8601 date (and optional time if relevant) when the Dataset was last updated; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
     },
     "schema:datePublished": {
       "type": "string",
-      "description": "ISO8601 formatted date (and optional time if relevant) when Dataset was made public."
+      "description": "ISO 8601 date (and optional time if relevant) when the Dataset was made public; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
     },
     "schema:conditionsOfAccess": {
       "description": "text statement of conditions for use and access; if an online resource documents the restrictions or a URI is used to identify the conditions, recommend using schema:CreativeWork to provide a label (name) and an identifier (URI or URL). ",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -159,7 +178,6 @@
     "schema:license": {
       "description": "legal statement of conditions for use and access; recommend using schema:CreativeWork to provide a label (name) for the license, and an identifier. Sources of license identifiers: https://opensource.org/licenses/, https://creativecommons.org/about/cclicenses/, https://spdx.org/licenses/, http://cor.esipfed.org/ont/earthcube/swl. If only a string is provided, it should be an identifier for the license, ideally a resolvable URI",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -167,7 +185,7 @@
           },
           {
             "$ref": "#/$defs/ObjectReference",
-            "description": "a reference to a license defintion"
+            "description": "a reference to a license definition"
           },
           {
             "$ref": "#/$defs/Reference"
@@ -186,7 +204,7 @@
       "items": {
         "anyOf": [
           {
-            "description": "schema to document file-based access to a resoruce via URL, based on schema.org/DataDownload",
+            "description": "schema to document file-based access to a resource via URL, based on schema.org/DataDownload",
             "type": "object",
             "properties": {
               "@id": {
@@ -225,7 +243,7 @@
                 "type": "array",
                 "description": "Domain-specific type classification for this distribution: what KIND of thing the file is, beyond its MIME type. schema:encodingFormat says how to parse the bytes; this says what they are. A plain string is accepted, but a schema:DefinedTerm carrying schema:inDefinedTermSet is preferred where the value comes from a controlled vocabulary, so the vocabulary travels with the data rather than being asserted only in a profile.",
                 "items": {
-                  "$ref": "#/$defs/cdifConceptOrTermOrString"
+                  "$ref": "#/$defs/additionalTypeValue"
                 }
               },
               "schema:contentSize": {
@@ -254,7 +272,10 @@
                     "type": "string",
                     "description": "Unit of measure, e.g. 'pixel'."
                   }
-                }
+                },
+                "required": [
+                  "schema:value"
+                ]
               },
               "schema:height": {
                 "type": "object",
@@ -278,7 +299,10 @@
                     "type": "string",
                     "description": "Unit of measure, e.g. 'pixel'."
                   }
-                }
+                },
+                "required": [
+                  "schema:value"
+                ]
               },
               "spdx:checksum": {
                 "type": "object",
@@ -298,7 +322,9 @@
                     "type": "string"
                   },
                   "spdx:checksumValue": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[0-9a-fA-F]+$",
+                    "description": "The checksum as hexadecimal digits."
                   }
                 },
                 "required": [
@@ -370,8 +396,8 @@
             ]
           },
           {
-            "title": "Direct data access to a resource via web servcie",
-            "description": "use schema.org Action to document url or url template and parameters to request data through a web accessible location. At this point, schema is set up for one action-- an HTTP Get that requests data. The url template parameters (in curly brackets '{}') specify query paramters to filter the source data, request particular output formats or other aspects of data.",
+            "title": "Direct data access to a resource via web service",
+            "description": "use schema.org Action to document url or url template and parameters to request data through a web accessible location. At this point, schema is set up for one action- an HTTP Get that requests data. The url template parameters (in curly brackets '{}') specify query paramters to filter the source data, request particular output formats or other aspects of data.",
             "type": "object",
             "properties": {
               "@type": {
@@ -397,21 +423,33 @@
               },
               "schema:termsOfService": {
                 "description": "Description of access privileges required to use the API, e.g. registration, licensing, payments. Note that access constraints applying to all distributions of the resource should be specified in the access constraints for the resource description as a whole.",
-                "oneOf": [
-                  {
-                    "type": "string",
-                    "default": "not specified"
-                  },
-                  {
-                    "$ref": "#/$defs/Reference"
-                  }
-                ]
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "default": "not specified"
+                    },
+                    {
+                      "$ref": "#/$defs/ObjectReference",
+                      "description": "a reference to a terms-of-service document"
+                    },
+                    {
+                      "$ref": "#/$defs/Reference"
+                    }
+                  ]
+                },
+                "minItems": 1
               },
               "schema:documentation": {
                 "description": "a document that provides a machine-actionable description of a service instance. Examples include OpenAPI documents, OGC Capabilities documents. Software designed to utilise a particular service type will typically include functionality to parse such a description document and engage with the service endpoint. If such a document is available for the service instance providing the resource distribution, it should be included in the distribution metadata.",
-                "oneOf": [
+                "anyOf": [
                   {
                     "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/ObjectReference",
+                    "description": "a reference to the service description document"
                   },
                   {
                     "$ref": "#/$defs/Reference"
@@ -618,6 +656,7 @@
                     }
                   },
                   "required": [
+                    "@type",
                     "schema:name",
                     "schema:target"
                   ]
@@ -625,6 +664,7 @@
               }
             },
             "required": [
+              "@type",
               "schema:serviceType",
               "schema:potentialAction",
               "schema:termsOfService"
@@ -655,8 +695,7 @@
           },
           "schema:linkRelationship": {
             "$ref": "#/$defs/cdifConceptOrTermOrString",
-            "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for.",
-            "default": "missing"
+            "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for."
           },
           "schema:target": {
             "type": "object",
@@ -686,19 +725,23 @@
                 "type": "string",
                 "description": "registered MIME types are expected"
               }
-            }
+            },
+            "required": [
+              "@type",
+              "schema:url"
+            ]
           }
         },
         "required": [
           "@type",
-          "schema:linkRelationship"
+          "schema:linkRelationship",
+          "schema:target"
         ]
       }
     },
     "schema:publishingPrinciples": {
       "description": "FDOF digitalObjectMutability, RDA digitalObjectPolicy, FDOF PersistencyPolicy. Policies related to maintenance, update, expected time to live. If an online resource documents the policies or a URI is used to identify the conditions, recommend using schema:CreativeWork to provide a label (name) and an identifier (URI or URL).",
       "type": "array",
-      "minItems": 0,
       "items": {
         "anyOf": [
           {
@@ -722,12 +765,41 @@
       }
     },
     "schema:creator": {
-      "description": "author or orginator of intellectual content of dataset. Uset the JSON-LD @list construct to preserve author order. Use contributor with the Role property to specify other roles related to creation or stewardship of the resource.",
-      "type": "object",
-      "properties": {
-        "@list": {
+      "description": "Author or originator of the intellectual content of the dataset: one or more agents, each a Person, an Organization or an @id reference. Either a JSON-LD @list object holding the agents (use it when author order matters, since a plain JSON array is unordered in RDF) or a plain array of agents. A single agent is still written as an array of one. Use contributor with the Role property to specify other roles related to creation or stewardship of the resource.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "@list": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "description": "One creator of the dataset.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/ObjectReference",
+                    "description": "a identifier for an agent defined in this metadata, or externally; must be dereferenceable"
+                  },
+                  {
+                    "$ref": "#/$defs/Person"
+                  },
+                  {
+                    "$ref": "#/$defs/Organization"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "@list"
+          ],
+          "additionalProperties": false
+        },
+        {
           "type": "array",
+          "minItems": 1,
           "items": {
+            "description": "One creator of the dataset.",
             "anyOf": [
               {
                 "$ref": "#/$defs/ObjectReference",
@@ -742,7 +814,7 @@
             ]
           }
         }
-      }
+      ]
     },
     "schema:contributor": {
       "description": "other parties who played a role in production of dataset",
@@ -760,7 +832,7 @@
             "$ref": "#/$defs/Organization"
           },
           {
-            "description": "For more granularity on how a person contributed to a Dataset, use schema:Role. The schema.org documentation does not state that the Role type is an expected data type of author, creator and contributor, but that is addressed in this blog post (http://blog.schema.org/2014/06/introducing-role.html). see https://github.com/ESIPFed/science-on-schema.org/blob/develop/guides/Dataset.md#roles-of-people",
+            "description": "For more granularity on how a person contributed to a Dataset, use schema:Role. The schema.org documentation does not state that the Role type is an expected data type of author, creator and contributor, but that is addressed in this blog post (http://blog.schema.org/2014/06/introducing-role.html). see https://github.com/ESIPFed/science-on-schema.org/blob/develop/guides/Dataset.md#roles-of-people. The Role holds the agent under the property it sits under, as schema.org's Role pattern and validator.schema.org require -- schema:contributor inside a contributor Role, schema:agent inside an activity's agent Role, schema:participant inside a participant Role. At least one is required.",
             "type": "object",
             "properties": {
               "@type": {
@@ -780,24 +852,35 @@
                 "$ref": "#/$defs/cdifConceptOrTermOrString"
               },
               "schema:contributor": {
-                "anyOf": [
-                  {
-                    "$ref": "#/$defs/ObjectReference",
-                    "description": "IRI reference to a Person or Organization defined elsewhere"
-                  },
-                  {
-                    "$ref": "#/$defs/Person"
-                  },
-                  {
-                    "$ref": "#/$defs/Organization"
-                  }
-                ]
+                "$ref": "#/$defs/RoleFiller"
+              },
+              "schema:agent": {
+                "$ref": "#/$defs/RoleFiller"
+              },
+              "schema:participant": {
+                "$ref": "#/$defs/RoleFiller"
               }
             },
             "required": [
               "@type",
-              "schema:roleName",
-              "schema:contributor"
+              "schema:roleName"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "schema:contributor"
+                ]
+              },
+              {
+                "required": [
+                  "schema:agent"
+                ]
+              },
+              {
+                "required": [
+                  "schema:participant"
+                ]
+              }
             ]
           }
         ]
@@ -860,8 +943,15 @@
             "minItems": 1
           },
           "schema:identifier": {
-            "$ref": "#/$defs/Identifier",
-            "description": "identifier for a particular grant"
+            "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization (review IG-1.1-grantIdentifier).",
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Identifier"
+              },
+              {
+                "type": "string"
+              }
+            ]
           },
           "schema:description": {
             "type": "string",
@@ -975,7 +1065,7 @@
     },
     "schema:subjectOf": {
       "type": "object",
-      "description": "see https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
+      "description": "A catalog record, the metadata about a CDIF description. It is typed schema:Dataset and marked as a catalog record by the IRI reference {\"@id\": \"dcat:CatalogRecord\"} in schema:additionalType. dcat:CatalogRecord is never an @type, on this node or any other (review G1). See https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
       "properties": {
         "@type": {
           "type": "array",
@@ -985,13 +1075,21 @@
           "contains": {
             "const": "schema:Dataset"
           },
+          "not": {
+            "contains": {
+              "enum": [
+                "dcat:CatalogRecord",
+                "http://www.w3.org/ns/dcat#CatalogRecord"
+              ]
+            }
+          },
           "minItems": 1
         },
         "schema:additionalType": {
           "type": "array",
-          "description": "additional type assertions for the catalog record node. dcat:CatalogRecord is required.",
+          "description": "Additional type assertions for the catalog record node. Must include the IRI reference {\"@id\": \"dcat:CatalogRecord\"}. The string \"dcat:CatalogRecord\" does not count: in JSON-LD a string is a literal, not the dcat:CatalogRecord class, so it would not mark the node as a catalog record. Other types may be added, also as IRI references.",
           "items": {
-            "$ref": "#/$defs/cdifConceptOrTermOrString"
+            "$ref": "#/$defs/ObjectReference"
           },
           "contains": {
             "type": "object",
@@ -1010,6 +1108,10 @@
         "@id": {
           "type": "string",
           "description": "identifier for the metadata record"
+        },
+        "schema:description": {
+          "type": "string",
+          "description": "Free-text description of the metadata record -- what it is and where it came from, not the resource it describes. Declared so the property the implementation guide documents is type-checked (review IG-1.1-crDescription)."
         },
         "schema:about": {
           "$ref": "#/$defs/ObjectReference",
@@ -1059,9 +1161,9 @@
           ]
         },
         "schema:sdDatePublished": {
-          "description": "date of most recent update to the metadata content",
+          "description": "ISO 8601 date of the most recent update to the metadata content; YYYY, YYYY-MM, YYYY-MM-DD, or a date-time such as 2024-05-17T13:45:00Z.",
           "type": "string",
-          "format": "date"
+          "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$"
         },
         "schema:includedInDataCatalog": {
           "type": "object",
@@ -1147,8 +1249,7 @@
             "description": "string label associated with the variable in the dataset serialization"
           },
           "schema:description": {
-            "type": "string",
-            "default": "missing"
+            "type": "string"
           },
           "schema:alternateName": {
             "type": "array",
@@ -1158,19 +1259,8 @@
             }
           },
           "schema:measurementTechnique": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/ObjectReference",
-                "description": "reference to a skos concept"
-              },
-              {
-                "$ref": "#/$defs/DefinedTerm"
-              }
-            ],
-            "description": "Text description or URI specifying how values for the variable were obtained."
+            "$ref": "#/$defs/cdifConceptOrTermOrString",
+            "description": "Text description or URI specifying how values for the variable were obtained. A string, an object reference, a schema:DefinedTerm or an inline skos:Concept, the shared cdifConceptOrTermOrString union used for the dataset-level property; until 2026-12-01 this hand-written anyOf omitted skos:Concept (review K6)."
           },
           "schema:propertyID": {
             "type": "array",
@@ -1191,7 +1281,7 @@
           },
           "schema:unitText": {
             "type": "string",
-            "description": "unit of measurement as text"
+            "description": "Unit of measurement as text. On a variable typed both schema:PropertyValue and cdi:InstanceVariable, schema:unitText / schema:unitCode are the unit properties, and cdif:simpleUnitOfMeasure may also appear; a RepresentedVariable, or an InstanceVariable that is not also a PropertyValue, uses simpleUnitOfMeasure instead (review F3)."
           },
           "schema:unitCode": {
             "anyOf": [
@@ -1258,7 +1348,7 @@
             "description": "Domain-specific type classifications for this place (e.g. facility type,laboratory classification, feature type).",
             "type": "array",
             "items": {
-              "$ref": "#/$defs/cdifConceptOrTermOrString"
+              "$ref": "#/$defs/additionalTypeValue"
             }
           },
           "schema:name": {
@@ -1396,41 +1486,65 @@
             "properties": {
               "@type": {
                 "type": "array",
+                "description": "The simple feature class of the geometry (sf: <http://www.opengis.net/ont/sf#>).",
                 "items": {
-                  "type": "string"
+                  "type": "string",
+                  "enum": [
+                    "sf:Point",
+                    "sf:LineString",
+                    "sf:Polygon",
+                    "sf:MultiPoint",
+                    "sf:MultiLineString",
+                    "sf:MultiPolygon",
+                    "sf:GeometryCollection"
+                  ]
                 },
                 "minItems": 1,
-                "description": "MUST be sf: (<http://www.opengis.net/ont/sf#>) SimpleFeature geometry type. See https://opengeospatial.github.io/ogc-geosparql/geosparql11/sf_geometries.ttl"
+                "maxItems": 1
               },
               "geosparql:asWKT": {
-                "type": "object",
-                "properties": {
-                  "@type": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
+                "type": "array",
+                "description": "The geometry as WKT. Repeatable, for example to give the same geometry in more than one coordinate reference system.",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "@type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "geosparql:wktLiteral"
+                        },
+                        {
+                          "type": "array",
+                          "description": "deprecated, invalid JSON-LD; use the string form",
+                          "items": {
+                            "type": "string"
+                          },
+                          "contains": {
+                            "const": "geosparql:wktLiteral"
+                          },
+                          "minItems": 1
+                        }
+                      ]
                     },
-                    "contains": {
-                      "const": "geosparql:wktLiteral"
-                    },
-                    "minItems": 1
-                  },
-                  "@value": {
-                    "type": "string",
-                    "description": "a WKT geometry description string, e.g. 'POINT(-76 -18)'"
+                    "@value": {
+                      "type": "string",
+                      "description": "a WKT geometry description string, e.g. 'POINT(-76 -18)'. The coordinate reference system is CRS84 (longitude then latitude) unless the string starts with another CRS IRI in angle brackets, e.g. '<http://www.opengis.net/def/crs/EPSG/0/4326> POINT(-18 -76)'."
+                    }
                   }
                 }
-              },
-              "geosparql:crs": {
-                "$ref": "#/$defs/ObjectReference",
-                "description": "identifier string for coordinate reference system, e.g., 'CRS84'"
               }
             },
             "required": [
+              "@type",
               "geosparql:asWKT"
             ]
           }
         },
+        "required": [
+          "@type"
+        ],
         "anyOf": [
           {
             "required": [
@@ -1464,6 +1578,12 @@
           "schema:description": {
             "type": "string",
             "description": "free text description of the temporal extent. Declared here rather than in one interval form so that any object form below may carry it; the plain ISO 8601 string form cannot."
+          },
+          "time:intervalStartedBy": {
+            "$ref": "#/$defs/ObjectReference"
+          },
+          "time:intervalFinishedBy": {
+            "$ref": "#/$defs/ObjectReference"
           }
         },
         "anyOf": [
@@ -1485,16 +1605,37 @@
                 "minItems": 1
               },
               "time:intervalStartedBy": {
-                "type": "string",
-                "format": "uri",
-                "description": "identifier for a named time ordinal era that is older bound of time interval, e.g. 'isc:LowerDevonian' "
+                "$ref": "#/$defs/ObjectReference",
+                "description": "reference to the named time ordinal era that is the older bound of the interval, e.g. {'@id': 'isc:LowerDevonian'}"
               },
               "time:intervalFinishedBy": {
-                "type": "string",
-                "format": "uri",
-                "description": "identifier for a named time ordinal era that is younger bound of time interval, e.g. 'isc:LowerDevonian' "
+                "$ref": "#/$defs/ObjectReference",
+                "description": "reference to the named time ordinal era that is the younger bound of the interval, e.g. {'@id': 'isc:LowerDevonian'}"
+              },
+              "time:hasBeginning": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/numericInstant_type"
+                  },
+                  {
+                    "$ref": "#/$defs/calendarInstant_type"
+                  }
+                ]
+              },
+              "time:hasEnd": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/numericInstant_type"
+                  },
+                  {
+                    "$ref": "#/$defs/calendarInstant_type"
+                  }
+                ]
               }
             },
+            "required": [
+              "@type"
+            ],
             "anyOf": [
               {
                 "required": [
@@ -1529,7 +1670,7 @@
                   "schema"
                 ],
                 "additionalProperties": true,
-                "description": "Must exactly match the specified @context object."
+                "description": "Optional. If given, must bind time to http://www.w3.org/2006/time# and schema to http://schema.org/; other prefixes may also be declared."
               },
               "@type": {
                 "default": [
@@ -1545,104 +1686,15 @@
                 "minItems": 1
               },
               "time:hasBeginning": {
-                "type": "object",
-                "properties": {
-                  "@type": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "contains": {
-                      "const": "time:Instant"
-                    },
-                    "minItems": 1
-                  },
-                  "time:inTimePosition": {
-                    "type": "object",
-                    "properties": {
-                      "@type": {
-                        "default": [
-                          "time:TimePosition"
-                        ],
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        },
-                        "contains": {
-                          "const": "time:TimePosition"
-                        },
-                        "minItems": 1
-                      },
-                      "time:hasTRS": {
-                        "type": "string",
-                        "description": "identifier for a temporal reference system; default is million years before prsent as a decimal number",
-                        "default": "http://www.opengis.net/def/crs/OGC/0/ChronometricGeologicTime"
-                      },
-                      "time:numericPosition": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "@type",
-                      "time:hasTRS",
-                      "time:numericPosition"
-                    ]
-                  }
-                },
-                "required": [
-                  "time:inTimePosition"
-                ]
+                "$ref": "#/$defs/numericInstant_type"
               },
               "time:hasEnd": {
-                "type": "object",
-                "properties": {
-                  "@type": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "contains": {
-                      "const": "time:Instant"
-                    },
-                    "minItems": 1
-                  },
-                  "time:inTimePosition": {
-                    "type": "object",
-                    "properties": {
-                      "@type": {
-                        "default": [
-                          "time:TimePosition"
-                        ],
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        },
-                        "contains": {
-                          "const": "time:TimePosition"
-                        },
-                        "minItems": 1
-                      },
-                      "time:hasTRS": {
-                        "type": "string",
-                        "description": "identifier for a temporal reference system; default is million years before prsent as a decimal number",
-                        "default": "http://www.opengis.net/def/crs/OGC/0/ChronometricGeologicTime"
-                      },
-                      "time:numericPosition": {
-                        "type": "number"
-                      }
-                    },
-                    "required": [
-                      "@type",
-                      "time:hasTRS",
-                      "time:numericPosition"
-                    ]
-                  }
-                },
-                "required": [
-                  "time:inTimePosition"
-                ]
+                "$ref": "#/$defs/numericInstant_type"
               }
             },
+            "required": [
+              "@type"
+            ],
             "anyOf": [
               {
                 "required": [
@@ -1674,58 +1726,10 @@
                 "minItems": 1
               },
               "time:hasBeginning": {
-                "type": "object",
-                "properties": {
-                  "@type": {
-                    "default": [
-                      "time:Instant"
-                    ],
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "contains": {
-                      "const": "time:Instant"
-                    },
-                    "minItems": 1
-                  },
-                  "time:inXSDDate": {
-                    "type": "string",
-                    "description": "the date of the instant, as an xsd:date",
-                    "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}(Z|[+-]\\d{2}:\\d{2})?$"
-                  }
-                },
-                "required": [
-                  "@type",
-                  "time:inXSDDate"
-                ]
+                "$ref": "#/$defs/calendarInstant_type"
               },
               "time:hasEnd": {
-                "type": "object",
-                "properties": {
-                  "@type": {
-                    "default": [
-                      "time:Instant"
-                    ],
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "contains": {
-                      "const": "time:Instant"
-                    },
-                    "minItems": 1
-                  },
-                  "time:inXSDDate": {
-                    "type": "string",
-                    "description": "the date of the instant, as an xsd:date",
-                    "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}(Z|[+-]\\d{2}:\\d{2})?$"
-                  }
-                },
-                "required": [
-                  "@type",
-                  "time:inXSDDate"
-                ]
+                "$ref": "#/$defs/calendarInstant_type"
               }
             },
             "required": [
@@ -1784,7 +1788,7 @@
             ]
           },
           "dqv:value": {
-            "description": "the reported result of the quality measure, as a string, a number, or a defined term from a vocabulary",
+            "description": "The reported result of the quality measure: a string, a number, or a schema:DefinedTerm for a result taken from a vocabulary. The measure itself is identified in dqv:isMeasurementOf.",
             "anyOf": [
               {
                 "type": "string"
@@ -1799,6 +1803,7 @@
           }
         },
         "required": [
+          "@type",
           "dqv:isMeasurementOf",
           "dqv:value"
         ]
@@ -1881,6 +1886,11 @@
           "schema:url"
         ]
       }
+    },
+    {
+      "required": [
+        "schema:subjectOf"
+      ]
     }
   ],
   "$defs": {
@@ -1965,6 +1975,17 @@
         "schema:termCode": {
           "type": "string",
           "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+        },
+        "schema:about": {
+          "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference"
+            }
+          ]
         }
       },
       "allOf": [
@@ -1995,7 +2016,7 @@
       ]
     },
     "Identifier": {
-      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. The JSON Schema implementation permits the property value\nto be EITHER a plain string (interpreted as the bare identifier value) OR a\nfull schema:PropertyValue object (with explicit @type, propertyID, value).\nConsumers should accept either form.\n",
+      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
       "type": "object",
       "properties": {
         "@type": {
@@ -2229,7 +2250,8 @@
               "minItems": 1
             },
             "schema:email": {
-              "type": "string"
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
             },
             "schema:url": {
               "type": "string",
@@ -2301,22 +2323,18 @@
           ],
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "schema:Organization",
-                  "schema:FundingAgency",
-                  "schema:Consortium",
-                  "schema:Corporation",
-                  "schema:EducationalOrganization",
-                  "schema:FundingScheme",
-                  "schema:GovernmentOrganization",
-                  "schema:NGO",
-                  "schema:Project",
-                  "schema:ResearchOrganization"
-                ]
-              }
+            "type": "string",
+            "enum": [
+              "schema:Organization",
+              "schema:FundingAgency",
+              "schema:Consortium",
+              "schema:Corporation",
+              "schema:EducationalOrganization",
+              "schema:FundingScheme",
+              "schema:GovernmentOrganization",
+              "schema:NGO",
+              "schema:Project",
+              "schema:ResearchOrganization"
             ]
           },
           "contains": {
@@ -2327,7 +2345,7 @@
         "schema:additionalType": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/cdifConceptOrTermOrString"
+            "$ref": "#/$defs/additionalTypeValue"
           }
         },
         "schema:name": {
@@ -2400,47 +2418,46 @@
         }
       ]
     },
+    "additionalTypeValue": {
+      "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/ObjectReference"
+        },
+        {
+          "$ref": "#/$defs/DefinedTerm"
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Concept"
+            },
+            {
+              "type": "object",
+              "required": [
+                "@id"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "Concept": {
       "type": "object",
       "properties": {
         "@context": {
-          "description": "JSON-LD context declaring the skos namespace prefix. May be a single object or an array of strings and objects.",
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "skos": {
-                  "const": "http://www.w3.org/2004/02/skos/core#"
-                }
-              },
-              "required": [
-                "skos"
-              ]
-            },
-            {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "object"
-                  }
-                ]
-              },
-              "contains": {
-                "type": "object",
-                "properties": {
-                  "skos": {
-                    "const": "http://www.w3.org/2004/02/skos/core#"
-                  }
-                },
-                "required": [
-                  "skos"
-                ]
-              }
+          "description": "JSON-LD context (an object) declaring the skos namespace prefix.",
+          "type": "object",
+          "properties": {
+            "skos": {
+              "const": "http://www.w3.org/2004/02/skos/core#"
             }
+          },
+          "required": [
+            "skos"
           ]
         },
         "@id": {
@@ -2470,6 +2487,54 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/LanguageTaggedValue"
+              }
+            }
+          ]
+        },
+        "skos:altLabel": {
+          "description": "Alternative lexical labels (acronyms, abbreviations, spelling variants).",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:hiddenLabel": {
+          "description": "Labels accessible to free-text search but not displayed.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
               }
             }
           ]
@@ -2622,6 +2687,30 @@
             }
           ]
         },
+        "skos:example": {
+          "description": "Example of the use of this concept.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
         "skos:inScheme": {
           "description": "Concept scheme(s) this concept belongs to.",
           "anyOf": [
@@ -2677,6 +2766,90 @@
               }
             ]
           }
+        },
+        "skos:related": {
+          "description": "Associative (non-hierarchical) relations. Items are inline concept objects or @id references. Shaped like skos:broader/skos:narrower for consistency within this block. SKOS integrity condition S27 makes skos:related disjoint with the transitive closure of skos:broader; that is a graph-level constraint no JSON Schema can express, and rules.shacl does not yet assert it (it asserts only the reflexive skos:broader case).",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/Concept"
+              }
+            ]
+          }
+        },
+        "skos:exactMatch": {
+          "description": "Concepts in other schemes with equivalent meaning, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:closeMatch": {
+          "description": "Concepts in other schemes with sufficiently similar meaning to be interchangeable in some applications, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:broadMatch": {
+          "description": "Broader concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:narrowMatch": {
+          "description": "Narrower concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:relatedMatch": {
+          "description": "Associatively related concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
         }
       },
       "required": [
@@ -2684,6 +2857,106 @@
         "skos:prefLabel",
         "skos:definition",
         "skos:inScheme"
+      ]
+    },
+    "RoleFiller": {
+      "description": "The Person or Organization in this role.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ObjectReference",
+          "description": "IRI reference to a Person or Organization defined elsewhere"
+        },
+        {
+          "$ref": "#/$defs/Person"
+        },
+        {
+          "$ref": "#/$defs/Organization"
+        }
+      ]
+    },
+    "numericInstant_type": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "time:Instant"
+          },
+          "minItems": 1
+        },
+        "time:inTimePosition": {
+          "type": "object",
+          "properties": {
+            "@type": {
+              "default": [
+                "time:TimePosition"
+              ],
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "contains": {
+                "const": "time:TimePosition"
+              },
+              "minItems": 1
+            },
+            "time:hasTRS": {
+              "description": "identifier for a temporal reference system, as a URI string or an object reference ({\"@id\": ...}), matching the SHACL rule and the guide (review IG-1.2-hasTRS); default is million years before present as a decimal number",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                }
+              ],
+              "default": "http://www.opengis.net/def/crs/OGC/0/ChronometricGeologicTime"
+            },
+            "time:numericPosition": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "@type",
+            "time:hasTRS",
+            "time:numericPosition"
+          ]
+        }
+      },
+      "required": [
+        "@type",
+        "time:inTimePosition"
+      ]
+    },
+    "calendarInstant_type": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "default": [
+            "time:Instant"
+          ],
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "time:Instant"
+          },
+          "minItems": 1
+        },
+        "time:inXSDDate": {
+          "type": "string",
+          "description": "the date of the instant, as an xsd:date",
+          "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}(Z|[+-]\\d{2}:\\d{2})?$"
+        }
+      },
+      "required": [
+        "@type",
+        "time:inXSDDate"
       ]
     },
     "LanguageTaggedValue": {
@@ -2696,13 +2969,15 @@
         },
         "@language": {
           "type": "string",
-          "description": "BCP 47 language tag (e.g. en, fr, de)."
+          "description": "BCP 47 language tag (e.g. en, en-GB, zh-Hant-TW).",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
         }
       },
       "required": [
         "@value",
         "@language"
-      ]
+      ],
+      "additionalProperties": false
     }
   }
 }
