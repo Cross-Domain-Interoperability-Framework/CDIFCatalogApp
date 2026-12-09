@@ -13,7 +13,7 @@ RUN npm run build
 # submodule moves, change this commit to match; CI fails if the two differ.
 FROM alpine:3.20 AS converters
 RUN apk add --no-cache git
-ARG CONVERTERS_COMMIT=5bafe271cf1c651bafca6cdb2825f4e4e7df9cd7
+ARG CONVERTERS_COMMIT=47d091da1ba8a05f15570f5c1951978733158eee
 WORKDIR /converters
 RUN git init -q . \
     && git remote add origin https://github.com/Cross-Domain-Interoperability-Framework/converters.git \

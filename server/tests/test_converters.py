@@ -40,14 +40,7 @@ def test_every_connected_format_is_one_the_detector_knows_and_names_a_converter_
         assert FORMATS[fmt][1], fmt
 
 
-@pytest.mark.parametrize("fmt", [
-    # The ISO 19139 converter emits schema:termsOfService on a distribution as a scalar, but
-    # CoreDiscovery at mBB snapshot-2026-12-08 requires a list. That is a converters-repository
-    # defect, not one this catalog can fix (the schema is a pinned mBB file, the converter a
-    # submodule). Remove this xfail when the converters submodule is bumped past the fix.
-    pytest.param("iso19139", marks=pytest.mark.xfail(
-        reason="ISO 19139 converter emits a scalar schema:termsOfService; schema wants a list", strict=True)),
-    "iso19115-2", "iso19115-3"])
+@pytest.mark.parametrize("fmt", ["iso19139", "iso19115-2", "iso19115-3"])
 def test_each_iso_flavour_converts_to_a_record_that_passes_the_profile(fmt):
     text = of_format("ISO19115/examples", "*.xml", fmt)
     record = validate.declare("CoreDiscovery", convert.to_cdif(detect(text), text))
