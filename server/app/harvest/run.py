@@ -10,8 +10,14 @@ from psycopg.types.json import Jsonb
 
 from app import access, store, validate
 from app.harvest import HarvestError, Item, convert, harvesters
-from app.harvest.detect import detect
+from app.harvest.detect import UNRECOGNISED, detect
 from app.harvest.robots import Polite
+
+
+class Unrecognised(HarvestError):
+    """The content is not metadata in a schema the catalog knows, or (when it is JSON-LD) it does
+    not reach even a valid CDIF core record. Such a record is rejected, not kept as invalid."""
+
 
 DEFAULT_PROFILE = "CoreDiscovery"
 # Sent with every request, and the name a site's robots.txt rules are matched against.
@@ -237,10 +243,26 @@ def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = F
     cdif = published = report = None
     problem = None
     try:
-        cdif = convert.to_cdif(detected, fetched.content)
-        if detected.format != "cdif-jsonld":
-            # The catalog made this record, so the catalog says what it conforms to.
-            cdif, profile = convert.claim(cdif, profile)
+        if detected.format in UNRECOGNISED:
+            # The content parsed as JSON/XML/Turtle/JSON-LD but matched no schema the catalog
+            # knows, so there is nothing to map. (A recognised format whose converter is not
+            # connected yet raises an ordinary HarvestError below and is kept for a retry;
+            # malformed content keeps its own parse-error message the same way.)
+            raise Unrecognised("unrecognized metadata content")
+        cdif = validate.listify_types(convert.to_cdif(detected, fetched.content))
+        # Honour the record's own declared conformance when it names a profile we hold; otherwise
+        # (a converted record, or CDIF whose declaration we cannot resolve) work out which CDIF
+        # profiles the content actually reaches and claim those.
+        honoured = detected.format == "cdif-jsonld" and validate.profile_for(detected.conforms_to, "")
+        if honoured:
+            profile = honoured
+        else:
+            cdif, profile, identified = convert.claim(cdif, profile)
+            if not identified and detected.serialisation == "json-ld":
+                # JSON-LD that reaches no CDIF profile we hold is not metadata we can identify as
+                # CDIF. (A converted format that reached none keeps the fallback claim and is
+                # checked, so its report says what it lacks.)
+                raise Unrecognised("unrecognized metadata content")
         _json_storable(cdif)  # a record that is not valid JSON is kept, not stored, and reported
         conflicts = store.overlay_conflicts(known["source_cdif"] if known else None, cdif, overlay)
         if conflicts:
@@ -260,6 +282,10 @@ def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = F
                     f"The record has {n} problem{'s' if n != 1 else ''} that must be fixed. "
                     "It is stored but not published."
                 )
+    except Unrecognised as e:
+        # Not metadata we recognise. The text as received is kept and the record marked rejected.
+        status, problem = "rejected", e
+        cdif = published = report = None
     except Exception as e:
         # Not mappable, not checkable, or not storable. The text as received is still kept, so
         # the record can be mapped again later; what we could not make is dropped, so nothing

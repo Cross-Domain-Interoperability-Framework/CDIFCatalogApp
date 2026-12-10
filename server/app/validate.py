@@ -165,6 +165,18 @@ def declare(profile: str, record: dict) -> dict:
     return record
 
 
+def listify_types(value):
+    """Return the value with every `@type` held as a list. In JSON-LD a string `@type` and a
+    one-item list mean the same thing, but the profile schemas require a list, so a converter (or
+    a JSON-LD compaction that collapsed a one-item list) leaving a scalar `@type` would be reported
+    as "should be a list". Coercing it here is a lossless normalisation, not framing."""
+    if isinstance(value, dict):
+        return {k: ([v] if k == "@type" and isinstance(v, str) else listify_types(v)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [listify_types(v) for v in value]
+    return value
+
+
 def strip_empty(value):
     """Remove what the form leaves behind for untouched fields: blank text, empty lists, and
     objects holding nothing but a type marker. Returns None when nothing is left. Spaces around

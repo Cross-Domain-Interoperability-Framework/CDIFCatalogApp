@@ -60,9 +60,12 @@ def claim(record: dict, profile: str) -> tuple:
     The catalog made the record, so the catalog says what it conforms to: the levels its content
     reaches. The check that follows decides whether the claim holds; if not, the record is not
     published. A record that does not reach even a level we hold a profile for (no identifier,
-    say) is given the fallback profile's claim, so that the check reports what it lacks."""
+    say) is given the fallback profile's claim, so that the check reports what it lacks.
+
+    Returns `(record, profile, identified)`, where `identified` is whether the content reached any
+    CDIF profile the catalog holds; a caller rejects JSON-LD that reached none as not CDIF."""
     levels = converters.conformance(record)
     installed = validate.profile_for(levels, "")
     if not installed:
-        return validate.declare(profile, record), profile
-    return converters.declare(record, levels), installed
+        return validate.declare(profile, record), profile, False
+    return converters.declare(record, levels), installed, True
