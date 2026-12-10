@@ -21,8 +21,46 @@ Windows checkout and hold `\r\n` inside their query text. Regenerated the same w
 `CoreDiscovery` files have the same statements, so the difference is only in that white space.
 
 The server compares the profiles to decide what a record claims: a record claims the profile with
-the fewest conformance addresses that has every field the record fills. Pin all profiles from one
-commit, or that comparison is between two different versions.
+the fewest conformance addresses that has every field the record fills. Pin all profiles of **one
+CDIF version** from one commit, or that comparison is between two different snapshots of the same
+version. Profiles of different CDIF versions may be pinned side by side (see below): the comparison
+stays correct because a version's conformance addresses (`.../core/2.0`) never overlap another's
+(`.../core/1.1`), so `profile_for` and `level_for` never mix versions.
+
+## CDIF 1.1 profiles (`<profile>-1.1`)
+
+A harvested record is validated against the profile its own catalog record declares
+(`validate.profile_for`). Records still in the wild declare CDIF **1.1** conformance, so the 1.1
+profiles are pinned here beside the 2.0 ones, in folders suffixed `-1.1`. A 1.1 record then
+validates against the 1.1 schema and rules; `profile_for` matches by exact conformance address, so
+the suffix is only a label (it marks the `profiles-v1.1` snapshot, not necessarily each level's
+conformance version — `xasDocument-1.1` conforms to `xasCore/1.0`).
+
+- **Pinned tag:** `profiles-v1.1` = `4127821137`. `schema.json` is that tag's `resolvedSchema.json`
+  copied unchanged; `rules.shacl` was generated at that tag with `python tools/validate_shacl.py
+  <dir> --emit-shapes rules.shacl` (`pyshacl`/`PyYAML`); `conformance.json` is copied for single
+  levels only.
+- **Pinned (11):** `CoreDiscovery`, `cdifCore`, `cdifDiscovery`, `cdifDataDescription`,
+  `cdifDataStructure`, `cdifManifest`, `cdifProvenance`, `cdifCodelist`, `cdifConceptScheme`,
+  `cdifComplete`, `xasDocument`.
+- **Not pinned:** `DiscoveryDataDescription` and `DiscoveryDataDescriptionStructure` — their
+  `resolvedSchema.json` declares nothing under `schema:subjectOf`'s `dcterms:conformsTo`, so
+  `profile_for` could never select them. Add them when the upstream schema declares its
+  conformance. (An mBB issue.)
+- **Quirks noted upstream:** `cdifConceptScheme-1.1` emits no SHACL shapes (validation against it
+  is a no-op); `cdifComplete-1.1`'s schema declares only `manifest/1.1` + `provenance/1.1` under
+  `subjectOf`.
+- **Loader:** several 1.1 schemas (manifest, provenance, data_structure) carry no top-level
+  `@context` or `properties`; `validate.load` reads those defensively. The schema-pinned prefixes
+  it would hold are used only by `prepare` on the form path, which runs against the 2.0 composite
+  profiles that do carry a `@context`.
+- **Messages:** `server/app/messages/<profile>-1.1.json` — entries shared with the 2.0 wording are
+  reused verbatim; the rest were authored in plain British English. Every `-1.1` profile is in the
+  `PROFILES` list in `test_validate.py`, so the message-coverage and no-jargon tests hold it.
+
+Refresh the 1.1 set the same way as the 2.0 set, from a later `profiles-v1.1`-line tag: copy each
+`resolvedSchema.json`, regenerate `rules.shacl`, re-seed the message files from the 2.0 wording and
+author new gaps, and run the suite.
 
 ## Content rules for working out a converted record's claim
 

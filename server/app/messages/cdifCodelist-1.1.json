@@ -1,0 +1,12 @@
+{
+ "A CDIF codelist concept must have a resolvable IRI as @id.": "Give each code in the list a resolvable web address as its identifier.",
+ "A CDIF codelist must have a resolvable IRI as @id.": "Give the code list a resolvable web address as its identifier.",
+ "A codelist must declare at least one skos:hasTopConcept.": "A code list must name at least one top concept.",
+ "A subjectOf catalog record on a CDIF codelist must include dcterms:conformsTo <https://w3id.org/cdif/codelist/1.1>.": "The catalog entry for a code list must state that it follows the CDIF codelist profile (https://w3id.org/cdif/codelist/1.1).",
+ "Either schema:license or schema:conditionsOfAccess must be provided.": "Say how the data may be used: add a licence or the conditions of access.",
+ "Every concept must declare skos:inScheme referencing its ConceptScheme.": "Every concept must name the concept scheme it belongs to.",
+ "schema:dateModified is required (ISO 8601 date string).": "Give the date the dataset was last updated, as an ISO 8601 date.",
+ "schema:identifier is required on a CDIF codelist (string or PropertyValue).": "A code list must have an identifier, as text or as an identifier entry.",
+ "skos:notation is required on every concept.": "Every concept must have a notation.",
+ "skos:prefLabel is required on every concept.": "Every concept must have a preferred label."
+}
