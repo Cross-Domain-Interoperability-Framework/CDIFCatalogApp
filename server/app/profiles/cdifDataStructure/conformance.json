@@ -1,0 +1,8 @@
+{
+  "$schema": "https://w3id.org/cdif/schema/conformance-declaration/0.1",
+  "conformsTo": "https://w3id.org/cdif/data_structure/2.0",
+  "title": "CDIF Data Structure profile",
+  "description": "Marked by an explicit data-structure description: a cdif:isStructuredBy link to a DataStructure node, or a node typed as one of the DDI-CDI structure classes. cdi:DataStructure is abstract and invalid in a record; the presence query still names it so that such a record is recognised as attempting this profile and then rejected. The validity gate is the cdifDataStructureComponent content shapes.",
+  "presence": "ASK {\n  { ?x cdif:isStructuredBy ?s }\n  UNION { ?n a cdi:DataStructure }\n  UNION { ?n a cdi:LongDataStructure }\n  UNION { ?n a cdi:WideDataStructure }\n  UNION { ?n a cdi:DimensionalDataStructure }\n}",
+  "validityShapes": "cdifDataType/cdifDataStructureComponent/rules.shacl"
+}

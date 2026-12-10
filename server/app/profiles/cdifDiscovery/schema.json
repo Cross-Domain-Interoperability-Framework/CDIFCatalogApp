@@ -1,0 +1,1563 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CDIF Discovery",
+  "description": "Profile module that adds discovery properties to a CDIF record: measurement technique, variables measured, spatial and temporal coverage, quality measurements, and the catalog record's discovery conformance. It does not include cdifCore, so on its own it requires only schema:subjectOf declaring the discovery/2.0 conformance URI (review K5); the other mandatory properties come from cdifCore. A complete discovery record is validated against the CoreDiscovery composite (cdifCore + cdifDiscovery), published as doc-corediscovery.",
+  "type": "object",
+  "properties": {
+    "@context": {
+      "type": "object",
+      "description": "Additional JSON-LD namespace prefixes for discovery properties.",
+      "properties": {
+        "schema": {
+          "const": "http://schema.org/"
+        },
+        "dcterms": {
+          "const": "http://purl.org/dc/terms/"
+        },
+        "dcat": {
+          "const": "http://www.w3.org/ns/dcat#"
+        },
+        "prov": {
+          "const": "http://www.w3.org/ns/prov#"
+        },
+        "spdx": {
+          "const": "http://spdx.org/rdf/terms#"
+        },
+        "skos": {
+          "const": "http://www.w3.org/2004/02/skos/core#"
+        },
+        "time": {
+          "const": "http://www.w3.org/2006/time#"
+        },
+        "xsd": {
+          "const": "http://www.w3.org/2001/XMLSchema#"
+        },
+        "rdf": {
+          "const": "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+        },
+        "odrl": {
+          "const": "http://www.w3.org/ns/odrl/2/"
+        },
+        "dqv": {
+          "const": "http://www.w3.org/ns/dqv#"
+        },
+        "geosparql": {
+          "const": "http://www.opengis.net/ont/geosparql#"
+        },
+        "sf": {
+          "const": "http://www.opengis.net/ont/sf#"
+        },
+        "cdi": {
+          "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+        },
+        "cdif": {
+          "const": "https://w3id.org/cdif/"
+        },
+        "wd": {
+          "const": "https://www.wikidata.org/entity/"
+        }
+      }
+    },
+    "schema:measurementTechnique": {
+      "description": "The technique, technology, or methodology used for measurement or determination of the dataset values.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cdifConceptOrTermOrString"
+      }
+    },
+    "schema:variableMeasured": {
+      "description": "What does the dataset measure? (e.g., temperature, pressure)",
+      "type": "array",
+      "items": {
+        "description": "Schema.org PropertyValue-based variableMeasured. Defines properties for a measured variable in a dataset, typed as schema:PropertyValue.",
+        "type": "object",
+        "properties": {
+          "@type": {
+            "description": "Must include schema:PropertyValue - a measured VALUE - or schema:PropertyValueSpecification - a SPECIFICATION of one, stating the permitted range, default or unit rather than an observed result. Protocol and method descriptions declare the latter, and pinning the array to PropertyValue alone left them no valid spelling. Additional type URIs may be included.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "contains": {
+              "anyOf": [
+                {
+                  "const": "schema:PropertyValue"
+                },
+                {
+                  "const": "schema:PropertyValueSpecification"
+                }
+              ]
+            },
+            "minItems": 1
+          },
+          "@id": {
+            "type": "string"
+          },
+          "schema:name": {
+            "type": "string",
+            "description": "string label associated with the variable in the dataset serialization"
+          },
+          "schema:description": {
+            "type": "string"
+          },
+          "schema:alternateName": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "human intelligible name for variable that conveys semantics"
+            }
+          },
+          "schema:measurementTechnique": {
+            "$ref": "#/$defs/cdifConceptOrTermOrString",
+            "description": "Text description or URI specifying how values for the variable were obtained. A string, an object reference, a schema:DefinedTerm or an inline skos:Concept, the shared cdifConceptOrTermOrString union used for the dataset-level property; until 2026-12-01 this hand-written anyOf omitted skos:Concept (review K6)."
+          },
+          "schema:propertyID": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                },
+                {
+                  "$ref": "#/$defs/DefinedTerm"
+                }
+              ]
+            },
+            "description": "identifier or name for the property concept"
+          },
+          "schema:unitText": {
+            "type": "string",
+            "description": "Unit of measurement as text. On a variable typed both schema:PropertyValue and cdi:InstanceVariable, schema:unitText / schema:unitCode are the unit properties, and cdif:simpleUnitOfMeasure may also appear; a RepresentedVariable, or an InstanceVariable that is not also a PropertyValue, uses simpleUnitOfMeasure instead (review F3)."
+          },
+          "schema:unitCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/DefinedTerm"
+              }
+            ],
+            "description": "URI or code identifying the unit of measure"
+          },
+          "schema:minValue": {
+            "type": "number",
+            "description": "minimum numeric value in the dataset"
+          },
+          "schema:maxValue": {
+            "type": "number",
+            "description": "maximum numeric value in the dataset"
+          },
+          "schema:url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri",
+                "description": "link to a web page useful for interpreting the variable"
+              },
+              {
+                "description": "Schema for a labeled link, a profile of schema.org/CreativeWork: a resolvable URL with an optional name and description. Optionally carries the DCAT relation surface (dcat:hadRole, dcterms:relation) for a link that expresses a typed relationship rather than a plain reference.\nThose two properties were a separate block, cdifDataType/cdifReference, which was an allOf of this schema plus exactly those two optional properties and nothing else -- its dcat:Relationship co-type mandate had already been removed because it made every labeled link unsatisfiable and broke every schema:license example that followed schema.org's own advice. Since both are optional, folding them in here changes no document's validity while removing a block and five levels of $defs/Reference indirection. cdifReference was retired 2026-09-23.",
+                "type": "object",
+                "properties": {
+                  "@type": {
+                    "description": "Either construct, or both. A labeled link is a schema:CreativeWork at a URL; a dcat:Relationship is DCAT's association class for a typed relation to another resource. A node may declare both -- CDIF's own relation examples do -- but NEITHER IS REQUIRED TO ACCOMPANY THE OTHER.\nThat is the whole point of the anyOf. Until 2026-09-08 this block's Relation half required contains: dcat:Relationship while the labeled-link half required contains: schema:CreativeWork, and under allOf both applied to every instance, so an ordinary labeled link was unsatisfiable. Of profile-core's licenses the 29 plain strings and 1 @id-reference passed while the 10 that followed schema.org's own recommendation -- \"use schema:CreativeWork to provide a label (name) for the license\" -- failed. 412782113 fixed that by deleting the dcat:Relationship mandate outright, which left the JSON Schema with no notion of dcat:Relationship at all while rules.shacl went on targeting it as a class. A pure DCAT relation then met a SHACL requirement with no schema counterpart. This anyOf restores the type to the schema WITHOUT restoring the conjunction.",
+                    "default": [
+                      "schema:CreativeWork"
+                    ],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "anyOf": [
+                      {
+                        "contains": {
+                          "const": "schema:CreativeWork"
+                        }
+                      },
+                      {
+                        "contains": {
+                          "const": "dcat:Relationship"
+                        }
+                      }
+                    ]
+                  },
+                  "schema:name": {
+                    "type": "string"
+                  },
+                  "schema:description": {
+                    "type": "string"
+                  },
+                  "schema:url": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "dcat:hadRole": {
+                    "description": "Role of the related resource. Present only on a link that expresses a relationship; a plain labeled link such as a license omits it.\nDCAT's declared range is dcat:Role (dcat.ttl: rdfs:range dcat:Role, and dcat:Role rdfs:subClassOf skos:Concept), so the DCAT-native form is a node typed dcat:Role. That form was NOT accepted here before 2026-10-01: this property was cdifConceptOrTermOrString alone, which matches a bare string, a sealed @id reference, a schema:DefinedTerm or a skos:Concept -- none of which a dcat:Role-typed node satisfies, because JSON Schema does no subclass reasoning.\ndcat:Role is added as a branch rather than replacing the others, so the DCAT-native form becomes valid without invalidating anything already written. Note this leaves CDIF LOOSER than DCAT, deliberately: DCAT's range is dcat:Role alone, and CDIF also accepts a plain skos:Concept, a DefinedTerm, an @id reference and a string. That is the same both-forms stance taken on dcterms:relation, and it is a choice rather than an oversight -- do not read the extra branches as something not yet tightened.",
+                    "anyOf": [
+                      {
+                        "description": "A dcat:Role -- DCAT's declared range for dcat:hadRole. Defined inline rather than as its own building block because nothing else in the register needs it yet; dcat:hadRole's domain is owl:unionOf [prov:Attribution, dcat:Relationship], so promote it to a block if a qualified attribution ever needs the same shape.\ndcat:Role rdfs:subClassOf skos:Concept, so the skos:prefLabel / skos:inScheme furniture of a concept is permitted alongside; it is not required here because DCAT states no cardinality constraints on the class -- dcat.ttl declares no rdfs:subClassOf and no owl:Restriction on dcat:Relationship, and the \"mandatory\" wording in the DCAT-3 document is prose in the spec tables rather than an axiom in the vocabulary.",
+                        "type": "object",
+                        "properties": {
+                          "@id": {
+                            "type": "string",
+                            "description": "IRI of the role concept, ideally from a controlled vocabulary."
+                          },
+                          "@type": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "contains": {
+                              "const": "dcat:Role"
+                            },
+                            "minItems": 1
+                          }
+                        },
+                        "required": [
+                          "@type"
+                        ]
+                      },
+                      {
+                        "$ref": "#/$defs/cdifConceptOrTermOrString"
+                      }
+                    ]
+                  },
+                  "dcterms:relation": {
+                    "description": "The related resource -- the DCAT canonical pointer to what is being related to, which is distinct from schema:url, the presentation URL of the link itself.\nAn @id reference is the RECOMMENDED form and a string is permitted, which is DCMI's own position: \"Recommended practice is to identify the related resource by means of a URI. If this is not possible or feasible, a string conforming to a formal identification system may be provided.\" DCMI declares no rdfs:range for this property, and of the 13 DCMI properties carrying an \"intended to be used with non-literal values\" restriction, this is deliberately not one. dcat.ttl does not re-declare or constrain it at all -- the only triple mentioning it in the whole DCAT vocabulary is `dcat:distribution rdfs:subPropertyOf dcterms:relation`.\nSo objectReference-only would be stricter than both DCAT and DCMI and would reject a form the specification sanctions. The anyOf matches how schema:additionalType is handled here: both forms valid, the object form used in examples and required only where a `contains` pins a specific value.\nIt was string-only until 2026-10-01, which rejected the @id form outright. Reported from outside by a PSDI validator taking a things-not-strings approach (profile-core#16): their DCAT catalogue mirrors the DCAT-3 spec examples and wrote {\"@id\": ...}, which failed both layers -- while CDIF's own documented URI serialization policy (agents.md) says URI values SHOULD be {\"@id\": ...}. The register required the one form its own policy argues against.",
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/ObjectReference"
+                      },
+                      {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "@type"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "required": [
+                        "@type"
+                      ],
+                      "properties": {
+                        "@type": {
+                          "contains": {
+                            "const": "schema:CreativeWork"
+                          }
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "schema:url"
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "@type",
+          "schema:name"
+        ]
+      }
+    },
+    "schema:spatialCoverage": {
+      "description": "Geographic extent of resource content.",
+      "type": "array",
+      "items": {
+        "description": "Spatial Extent description for CDIF discovery profile.  Note required prefix declaration for geoSparql ( http://www.opengis.net/ont/geosparql#) and OGC simple features (sf: http://www.opengis.net/ont/sf#)",
+        "type": "object",
+        "properties": {
+          "@type": {
+            "default": [
+              "schema:Place"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "contains": {
+              "const": "schema:Place"
+            },
+            "minItems": 1
+          },
+          "schema:additionalType": {
+            "description": "Domain-specific type classifications for this place (e.g. facility type,laboratory classification, feature type).",
+            "type": "array",
+            "items": {
+              "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                },
+                {
+                  "$ref": "#/$defs/DefinedTerm"
+                },
+                {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/Concept"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "@id"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "schema:name": {
+            "description": "A place name for the location, either as a string or a DefinedTerm from a gazetteer.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/DefinedTerm"
+              }
+            ]
+          },
+          "schema:identifier": {
+            "description": "Formal identifier for this place (e.g. ROR identifier for a facility).",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
+                "type": "object",
+                "properties": {
+                  "@type": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "contains": {
+                      "const": "schema:PropertyValue"
+                    },
+                    "minItems": 1
+                  },
+                  "schema:propertyID": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/$defs/ObjectReference"
+                      }
+                    ],
+                    "description": "In this context for the schema:PropertyValue, this field is an identifier for the identifier schema, e.g. DOI, ARK.  Get values from https://registry.identifiers.org/registry/ for interoperability. URI-shape values MUST be serialized as JSON-LD IRI references ({\"@id\":\"...\"}) so they participate in RDF entailment; free-label strings remain valid as strings."
+                  },
+                  "schema:value": {
+                    "type": "string",
+                    "description": "the identifier string. E.g. 10.5066/F7VX0DMQ"
+                  },
+                  "schema:url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "web-resolveable string for the identifier; host name part is location of a resolver that will return some representation for the given identifier value. E.g. https://doi.org/10.5066/F7VX0DMQ "
+                  }
+                },
+                "allOf": [
+                  {
+                    "required": [
+                      "@type"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "schema:value"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "schema:url"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "schema:alternateName": {
+            "description": "Alternate or abbreviated name(s) for this place.",
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/DefinedTerm"
+                }
+              ]
+            }
+          },
+          "schema:geo": {
+            "description": "Either a bounding box or a point location.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "A point location. Point locations are recommended for data that is associated with specific sample locations, particularly if these are widely spaced such that an enclosing bounding box would be a misleading representation of the spatial location. Be aware that some client applications might only index or display bounding box extents or a single point location.",
+                "properties": {
+                  "@type": {
+                    "default": [
+                      "schema:GeoCoordinates"
+                    ],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "contains": {
+                      "const": "schema:GeoCoordinates"
+                    },
+                    "minItems": 1
+                  },
+                  "schema:latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "schema:longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  }
+                },
+                "required": [
+                  "@type",
+                  "schema:latitude",
+                  "schema:longitude"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "A schema:GeoShape bounding box. The geometry is described with a set of latitude/longitude pairs (in that order).The documentation for schema:GeoShape states 'Either whitespace or commas can be used to separate latitude and longitude; whitespace should be used when writing a list of several such points.'",
+                "properties": {
+                  "@type": {
+                    "default": [
+                      "schema:GeoShape"
+                    ],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "contains": {
+                      "const": "schema:GeoShape"
+                    },
+                    "minItems": 1
+                  },
+                  "schema:box": {
+                    "type": "string",
+                    "description": "A GeoShape box defines an area on the surface of the earth defined by point locations of the southwest corner and northeast corner of the rectangle in latitude-longitude coordinates. A space should be used to separate the latitude and longitude values. The two corner coordinate points are separated by a space. 'East longitude' means positive longitude values are east of the prime (Greenwich) meridian."
+                  }
+                },
+                "required": [
+                  "@type",
+                  "schema:box"
+                ]
+              },
+              {
+                "type": "object",
+                "description": "A schema:GeoShape curvilinear trace, for resource related to a linear trace like a ship track or airplane flight line",
+                "properties": {
+                  "@type": {
+                    "default": [
+                      "schema:GeoShape"
+                    ],
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "contains": {
+                      "const": "schema:GeoShape"
+                    },
+                    "minItems": 1
+                  },
+                  "schema:line": {
+                    "type": "string",
+                    "description": "A GeoShape box defines a curvilinear geometry as a string of latitude-longitude coordinates. A space should be used to separate the latitude and longitude values. The coordinate point pairs are also separated by a space. 'East longitude' means positive longitude values are east of the prime (Greenwich) meridian. e.g. '39.33 120.77 40.44 123.96 41.00 121.34' "
+                  }
+                },
+                "required": [
+                  "@type",
+                  "schema:line"
+                ]
+              }
+            ]
+          },
+          "geosparql:hasGeometry": {
+            "type": "object",
+            "description": "Optional geographic extent using wkt geometry, see Ocean InfoHub (https://book.oceaninfohub.org/thematics/spatial/README.html#simple-geosparql-wkt). Other geometry schemes might be specified in a specific domain profile, e.g. for atmospheric, subsurface data, or local coordinate systems. NOTE that the location specified here should be the same as the schema.org point or contained within the specified bounding box.",
+            "properties": {
+              "@type": {
+                "type": "array",
+                "description": "The simple feature class of the geometry (sf: <http://www.opengis.net/ont/sf#>).",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "sf:Point",
+                    "sf:LineString",
+                    "sf:Polygon",
+                    "sf:MultiPoint",
+                    "sf:MultiLineString",
+                    "sf:MultiPolygon",
+                    "sf:GeometryCollection"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 1
+              },
+              "geosparql:asWKT": {
+                "type": "array",
+                "description": "The geometry as WKT. Repeatable, for example to give the same geometry in more than one coordinate reference system.",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "@type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "geosparql:wktLiteral"
+                        },
+                        {
+                          "type": "array",
+                          "description": "deprecated, invalid JSON-LD; use the string form",
+                          "items": {
+                            "type": "string"
+                          },
+                          "contains": {
+                            "const": "geosparql:wktLiteral"
+                          },
+                          "minItems": 1
+                        }
+                      ]
+                    },
+                    "@value": {
+                      "type": "string",
+                      "description": "a WKT geometry description string, e.g. 'POINT(-76 -18)'. The coordinate reference system is CRS84 (longitude then latitude) unless the string starts with another CRS IRI in angle brackets, e.g. '<http://www.opengis.net/def/crs/EPSG/0/4326> POINT(-18 -76)'."
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "@type",
+              "geosparql:asWKT"
+            ]
+          }
+        },
+        "required": [
+          "@type"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "schema:name"
+            ]
+          },
+          {
+            "required": [
+              "schema:identifier"
+            ]
+          },
+          {
+            "required": [
+              "schema:geo"
+            ]
+          },
+          {
+            "required": [
+              "geosparql:hasGeometry"
+            ]
+          }
+        ]
+      }
+    },
+    "schema:temporalCoverage": {
+      "description": "Temporal extent of resource content.",
+      "type": "array",
+      "items": {
+        "description": "The time interval during which data was collected or observations were made; or a time period that an activity or collection is linked to intellectually or thematically (for example, 1997 to 1998; the 18th century) (see https://documentation.ardc.edu.au/display/DOC/Temporal+coverage). For documentation of Earth Science, Paleobiology or Paleontology datasets, we are interested in the second case-- the time period that data are linked to thematically. NOTE-- context must include \"time\": \"http://www.w3.org/2006/time#\"}",
+        "properties": {
+          "schema:description": {
+            "type": "string",
+            "description": "free text description of the temporal extent. Declared here rather than in one interval form so that any object form below may carry it; the plain ISO 8601 string form cannot."
+          },
+          "time:intervalStartedBy": {
+            "$ref": "#/$defs/ObjectReference"
+          },
+          "time:intervalFinishedBy": {
+            "$ref": "#/$defs/ObjectReference"
+          }
+        },
+        "anyOf": [
+          {
+            "type": "object",
+            "description": "a w3c time proper interval with bounds that are named time ordinal eras with identifier, e.g. geologic age. This is a SOSO schema.org extension",
+            "properties": {
+              "@type": {
+                "default": [
+                  "time:ProperInterval"
+                ],
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "contains": {
+                  "const": "time:ProperInterval"
+                },
+                "minItems": 1
+              },
+              "time:intervalStartedBy": {
+                "$ref": "#/$defs/ObjectReference",
+                "description": "reference to the named time ordinal era that is the older bound of the interval, e.g. {'@id': 'isc:LowerDevonian'}"
+              },
+              "time:intervalFinishedBy": {
+                "$ref": "#/$defs/ObjectReference",
+                "description": "reference to the named time ordinal era that is the younger bound of the interval, e.g. {'@id': 'isc:LowerDevonian'}"
+              },
+              "time:hasBeginning": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/numericInstant_type"
+                  },
+                  {
+                    "$ref": "#/$defs/calendarInstant_type"
+                  }
+                ]
+              },
+              "time:hasEnd": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/numericInstant_type"
+                  },
+                  {
+                    "$ref": "#/$defs/calendarInstant_type"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "@type"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "time:intervalStartedBy"
+                ]
+              },
+              {
+                "required": [
+                  "time:intervalFinishedBy"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "a w3c time proper interval with bounds that numeric ages.",
+            "properties": {
+              "@context": {
+                "type": "object",
+                "properties": {
+                  "time": {
+                    "type": "string",
+                    "const": "http://www.w3.org/2006/time#"
+                  },
+                  "schema": {
+                    "type": "string",
+                    "const": "http://schema.org/"
+                  }
+                },
+                "required": [
+                  "time",
+                  "schema"
+                ],
+                "additionalProperties": true,
+                "description": "Optional. If given, must bind time to http://www.w3.org/2006/time# and schema to http://schema.org/; other prefixes may also be declared."
+              },
+              "@type": {
+                "default": [
+                  "time:ProperInterval"
+                ],
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "contains": {
+                  "const": "time:ProperInterval"
+                },
+                "minItems": 1
+              },
+              "time:hasBeginning": {
+                "$ref": "#/$defs/numericInstant_type"
+              },
+              "time:hasEnd": {
+                "$ref": "#/$defs/numericInstant_type"
+              }
+            },
+            "required": [
+              "@type"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "time:hasBeginning"
+                ]
+              },
+              {
+                "required": [
+                  "time:hasEnd"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "object",
+            "description": "a w3c time proper interval with calendar date bounds, each a time:Instant giving its date as time:inXSDDate (an xsd:date, YYYY-MM-DD). The object form of a calendar interval, for when the interval needs a description, which the ISO 8601 string form below cannot carry.",
+            "properties": {
+              "@type": {
+                "default": [
+                  "time:ProperInterval"
+                ],
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "contains": {
+                  "const": "time:ProperInterval"
+                },
+                "minItems": 1
+              },
+              "time:hasBeginning": {
+                "$ref": "#/$defs/calendarInstant_type"
+              },
+              "time:hasEnd": {
+                "$ref": "#/$defs/calendarInstant_type"
+              }
+            },
+            "required": [
+              "@type"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "time:hasBeginning"
+                ]
+              },
+              {
+                "required": [
+                  "time:hasEnd"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "description": "Simple ISO8601 encoding of calendar date, dateTime, or time interval with calendar date bounds"
+          }
+        ]
+      }
+    },
+    "dqv:hasQualityMeasurement": {
+      "description": "Quality measurements reported to assess the resource.",
+      "type": "array",
+      "items": {
+        "title": "definitions for simple quality measure property",
+        "type": "object",
+        "properties": {
+          "@type": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "contains": {
+              "const": "dqv:QualityMeasurement"
+            },
+            "minItems": 1
+          },
+          "dqv:isMeasurementOf": {
+            "description": "specify the quality measure that is reported, by name, with an ID ref, or as a Defined Term",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ObjectReference",
+                "description": "a resolvable reference to a representation of a quality measure"
+              },
+              {
+                "$ref": "#/$defs/DefinedTerm"
+              }
+            ]
+          },
+          "dqv:value": {
+            "description": "The reported result of the quality measure: a string, a number, or a schema:DefinedTerm for a result taken from a vocabulary. The measure itself is identified in dqv:isMeasurementOf.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "$ref": "#/$defs/DefinedTerm"
+              }
+            ]
+          }
+        },
+        "required": [
+          "@type",
+          "dqv:isMeasurementOf",
+          "dqv:value"
+        ]
+      }
+    },
+    "schema:subjectOf": {
+      "required": [
+        "dcterms:conformsTo"
+      ],
+      "properties": {
+        "dcterms:conformsTo": {
+          "contains": {
+            "type": "object",
+            "required": [
+              "@id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "@id": {
+                "const": "https://w3id.org/cdif/discovery/2.0"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "schema:subjectOf"
+  ],
+  "$defs": {
+    "cdifConceptOrTermOrString": {
+      "title": "CDIF Concept-or-Term-or-String",
+      "description": "Shared shape for a CDIF property that carries either a controlled-vocabulary value or a bare string label. Wraps cdifConceptOrTerm (SKOS-concept @id-ref, schema:DefinedTerm, or inline cdif:Concept) with a plain-string alternative used for legacy or single-word labels not yet bound to a vocabulary.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "description": "A SKOS concept identified by URI, a schema:DefinedTerm, or an inline cdif:Concept. Shared shape used wherever a CDIF property carries either a controlled-vocabulary reference or an inline concept definition.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference",
+              "description": "reference to a skos concept for the data type"
+            },
+            {
+              "$ref": "#/$defs/DefinedTerm"
+            },
+            {
+              "$ref": "#/$defs/Concept"
+            }
+          ]
+        }
+      ]
+    },
+    "ObjectReference": {
+      "title": "Object Reference",
+      "description": "A reference to a node defined elsewhere, by its @id.",
+      "type": "object",
+      "properties": {
+        "@id": {
+          "type": "string",
+          "description": "resolvable @id of the referenced node"
+        }
+      },
+      "required": [
+        "@id"
+      ],
+      "additionalProperties": false
+    },
+    "DefinedTerm": {
+      "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "schema:DefinedTerm"
+          },
+          "minItems": 1
+        },
+        "schema:name": {
+          "type": "string",
+          "description": "text label for the term that is useful to human user"
+        },
+        "schema:identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
+              "type": "object",
+              "properties": {
+                "@type": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "contains": {
+                    "const": "schema:PropertyValue"
+                  },
+                  "minItems": 1
+                },
+                "schema:propertyID": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/ObjectReference"
+                    }
+                  ],
+                  "description": "In this context for the schema:PropertyValue, this field is an identifier for the identifier schema, e.g. DOI, ARK.  Get values from https://registry.identifiers.org/registry/ for interoperability. URI-shape values MUST be serialized as JSON-LD IRI references ({\"@id\":\"...\"}) so they participate in RDF entailment; free-label strings remain valid as strings."
+                },
+                "schema:value": {
+                  "type": "string",
+                  "description": "the identifier string. E.g. 10.5066/F7VX0DMQ"
+                },
+                "schema:url": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "web-resolveable string for the identifier; host name part is location of a resolver that will return some representation for the given identifier value. E.g. https://doi.org/10.5066/F7VX0DMQ "
+                }
+              },
+              "allOf": [
+                {
+                  "required": [
+                    "@type"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "schema:value"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "schema:url"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "schema:inDefinedTermSet": {
+          "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference"
+            }
+          ]
+        },
+        "schema:termCode": {
+          "type": "string",
+          "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+        },
+        "schema:about": {
+          "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "required": [
+            "@type"
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "schema:name"
+              ]
+            },
+            {
+              "required": [
+                "schema:identifier"
+              ]
+            },
+            {
+              "required": [
+                "schema:termCode"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Concept": {
+      "type": "object",
+      "properties": {
+        "@context": {
+          "description": "JSON-LD context (an object) declaring the skos namespace prefix.",
+          "type": "object",
+          "properties": {
+            "skos": {
+              "const": "http://www.w3.org/2004/02/skos/core#"
+            }
+          },
+          "required": [
+            "skos"
+          ]
+        },
+        "@id": {
+          "type": "string",
+          "description": "URI identifier for this concept."
+        },
+        "@type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "skos:Concept"
+          },
+          "minItems": 1
+        },
+        "skos:prefLabel": {
+          "description": "Preferred lexical label for this concept. A single string, a single language-tagged value, or an array of language-tagged values. Each language should appear at most once.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/LanguageTaggedValue"
+              }
+            }
+          ]
+        },
+        "skos:altLabel": {
+          "description": "Alternative lexical labels (acronyms, abbreviations, spelling variants).",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:hiddenLabel": {
+          "description": "Labels accessible to free-text search but not displayed.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:notation": {
+          "description": "Classification code for this concept within a scheme (a single notation string, consistent with CdifCodelistConcept).",
+          "type": "string"
+        },
+        "skos:definition": {
+          "description": "Formal explanation of the meaning of this concept.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:scopeNote": {
+          "description": "Note clarifying meaning and/or intended use.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:note": {
+          "description": "General note about this concept.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:historyNote": {
+          "description": "Note about past state or use.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:changeNote": {
+          "description": "Note documenting a change.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:editorialNote": {
+          "description": "Note for editors and maintainers.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:example": {
+          "description": "Example of the use of this concept.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/LanguageTaggedValue"
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/LanguageTaggedValue"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "skos:inScheme": {
+          "description": "Concept scheme(s) this concept belongs to.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:topConceptOf": {
+          "description": "Concept scheme(s) for which this is a top concept.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:broader": {
+          "description": "Broader (parent) concepts in the hierarchy. Items are inline concept objects or @id references.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/Concept"
+              }
+            ]
+          }
+        },
+        "skos:narrower": {
+          "description": "Narrower (child) concepts in the hierarchy. Items are inline concept objects or @id references.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/Concept"
+              }
+            ]
+          }
+        },
+        "skos:related": {
+          "description": "Associative (non-hierarchical) relations. Items are inline concept objects or @id references. Shaped like skos:broader/skos:narrower for consistency within this block. SKOS integrity condition S27 makes skos:related disjoint with the transitive closure of skos:broader; that is a graph-level constraint no JSON Schema can express, and rules.shacl does not yet assert it (it asserts only the reflexive skos:broader case).",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "$ref": "#/$defs/Concept"
+              }
+            ]
+          }
+        },
+        "skos:exactMatch": {
+          "description": "Concepts in other schemes with equivalent meaning, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:closeMatch": {
+          "description": "Concepts in other schemes with sufficiently similar meaning to be interchangeable in some applications, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:broadMatch": {
+          "description": "Broader concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:narrowMatch": {
+          "description": "Narrower concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        },
+        "skos:relatedMatch": {
+          "description": "Associatively related concepts in other schemes, by @id.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "@type",
+        "skos:prefLabel",
+        "skos:definition",
+        "skos:inScheme"
+      ]
+    },
+    "numericInstant_type": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "time:Instant"
+          },
+          "minItems": 1
+        },
+        "time:inTimePosition": {
+          "type": "object",
+          "properties": {
+            "@type": {
+              "default": [
+                "time:TimePosition"
+              ],
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "contains": {
+                "const": "time:TimePosition"
+              },
+              "minItems": 1
+            },
+            "time:hasTRS": {
+              "description": "identifier for a temporal reference system, as a URI string or an object reference ({\"@id\": ...}), matching the SHACL rule and the guide (review IG-1.2-hasTRS); default is million years before present as a decimal number",
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                }
+              ],
+              "default": "http://www.opengis.net/def/crs/OGC/0/ChronometricGeologicTime"
+            },
+            "time:numericPosition": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "@type",
+            "time:hasTRS",
+            "time:numericPosition"
+          ]
+        }
+      },
+      "required": [
+        "@type",
+        "time:inTimePosition"
+      ]
+    },
+    "calendarInstant_type": {
+      "type": "object",
+      "properties": {
+        "@type": {
+          "default": [
+            "time:Instant"
+          ],
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "time:Instant"
+          },
+          "minItems": 1
+        },
+        "time:inXSDDate": {
+          "type": "string",
+          "description": "the date of the instant, as an xsd:date",
+          "pattern": "^-?\\d{4,}-\\d{2}-\\d{2}(Z|[+-]\\d{2}:\\d{2})?$"
+        }
+      },
+      "required": [
+        "@type",
+        "time:inXSDDate"
+      ]
+    },
+    "LanguageTaggedValue": {
+      "type": "object",
+      "description": "An RDF literal value with a language tag, serialized as a JSON-LD value object.",
+      "properties": {
+        "@value": {
+          "type": "string",
+          "description": "The text content."
+        },
+        "@language": {
+          "type": "string",
+          "description": "BCP 47 language tag (e.g. en, en-GB, zh-Hant-TW).",
+          "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$"
+        }
+      },
+      "required": [
+        "@value",
+        "@language"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

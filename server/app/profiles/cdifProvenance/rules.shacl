@@ -1,0 +1,746 @@
+@prefix cdifd: <https://cdif.org/validation/0.1/shacl#> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix geosparql: <http://www.opengis.net/ont/geosparql#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix schema: <http://schema.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+cdifd:AdditionalTypeUriShouldBeIRIShape a sh:NodeShape ;
+    sh:message "schema:additionalType must be a JSON-LD IRI reference, a schema:DefinedTerm, or a label string that does not look like a URI or CURIE. Write a URI or CURIE as {\"@id\":\"...\"}; an inline skos:Concept needs an @id." ;
+    sh:or ( [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] [ sh:datatype xsd:string ;
+                sh:not [ sh:pattern "^[A-Za-z][A-Za-z0-9+.\\-]*:[^\\s\"]+$" ] ] ) ;
+    sh:severity sh:Violation ;
+    sh:targetObjectsOf schema:additionalType .
+
+cdifd:CDIFAddPropertyTermShape a sh:NodeShape ;
+    sh:message "A Term must have a name (label) or an identifier. It should have both!." ;
+    sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+            sh:minCount 1 ;
+            sh:or ( [ sh:nodeKind sh:Literal ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:url ;
+                                                        sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+            sh:path schema:identifier ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+          ?this a schema:DefinedTerm .
+          FILTER (
+            EXISTS {  ?s schema:propertyID ?this . }
+          )
+        }""" ] .
+
+cdifd:CDIFContactPointShape a sh:NodeShape ;
+    sh:message "a contact point should give an e-mail address or a contact web page (schema:url); an e-mail address is strongly recommended" ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:email ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:url ] ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:flags "i" ;
+            sh:message "a contact point e-mail address should be well formed" ;
+            sh:path schema:email ;
+            sh:pattern "^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$" ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "a contact point web page should be an http(s) URL" ;
+            sh:path schema:url ;
+            sh:pattern "^https?://[^\\s]+$" ;
+            sh:severity sh:Info ] ;
+    sh:severity sh:Info ;
+    sh:targetClass schema:ContactPoint .
+
+cdifd:CDIFDefinedTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm must have a name (label), an identifier, OR a termCode. All three are recommended." ;
+    sh:or ( [ sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+                        sh:minCount 1 ;
+                        sh:or ( [ sh:datatype xsd:string ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "value expected to be a resolvable http URI, but we aren't testing to see if the URL resolves..." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:url ;
+                                                                    sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:termLabelProperty ] [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "a termCode (short code or notation) for the term within its vocabulary" ;
+                        sh:minCount 1 ;
+                        sh:path schema:termCode ] ] ) ;
+    sh:property [ sh:message "inDefinedTermSet identifies the controlled vocabulary from which this term comes; should be a URI or string identifier" ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ] ) ;
+            sh:path schema:inDefinedTermSet ;
+            sh:severity sh:Info ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:termCode (a short code or notation for the term within its vocabulary, analogous to skos:notation), if given, must be a string." ;
+            sh:path schema:termCode ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:name (label) of a DefinedTerm, if given, must be a string." ;
+            sh:path schema:name ],
+        [ sh:message "schema:identifier of a DefinedTerm, if given, must be a string or a schema:PropertyValue." ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:class schema:PropertyValue ] ) ;
+            sh:path schema:identifier ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a schema:DefinedTerm .
+        {
+          ?this schema:name "example defined term" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+         VALUES ?p {
+            schema:linkRelationship
+            schema:measurementTechnique
+            schema:keywords
+            schema:name
+          }
+         ?s ?p ?this .
+        }
+      }""" ] .
+
+cdifd:CDIFEntryPointShape a sh:NodeShape ;
+    sh:message "A schema:EntryPoint must say where it points: schema:url for a fixed address, or schema:urlTemplate for a parameterised one." ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:url ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:urlTemplate ] ] ) ;
+    sh:property [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:message "If a schema:EntryPoint carries schema:url, it must be an http(s), ftp(s), sftp, s3 or gs URL." ;
+            sh:path schema:url ;
+            sh:pattern "^(https?|ftps?|sftp|s3|gs)://[^\\s]+$" ] ;
+    sh:targetClass schema:EntryPoint .
+
+cdifd:CDIFIdentifierShape a sh:NodeShape ;
+    sh:message "identifier rules. the context of an identifier, the PropertyValue provides the identifier value string-- either as a schema:value or a url. The value can be either a full URI or identifier token part of URI if a url is provided. url value must be a resolvable URI that identifies the resource." ;
+    sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "identifier rules. a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                        sh:minCount 1 ;
+                        sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "identifier rules. schema:url must be a URI with no spaces; we aren't testing to see if it resolves..." ;
+                        sh:minCount 1 ;
+                        sh:path schema:url ;
+                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ] ) ;
+    sh:property [ sh:message "identifier rules. schema:url should be a resolvable http(s) URL, e.g. https://doi.org/10.5066/F7VX0DMQ." ;
+            sh:path schema:url ;
+            sh:pattern "^https?://[^\\s]+$" ;
+            sh:severity sh:Warning ],
+        [ sh:message "identifier rules. for an identifier, the property ID is expected to specify an identifier scheme. Get values from https://registry.identifiers.org/registry/ for interoperability" ;
+            sh:minCount 1 ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:message "identifier rules. schema:propertyID, if given, must be an IRI, a non-empty string, or a schema:DefinedTerm naming the identifier scheme." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "identifier rules. schema:value of an identifier, if given, must be a string." ;
+            sh:path schema:value ],
+        [ sh:datatype xsd:string ;
+            sh:message "identifier rules. schema:url of an identifier, if given, must be a string." ;
+            sh:path schema:url ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a schema:PropertyValue .
+        {
+          ?this schema:propertyID "example identifier" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+          ?s schema:identifier ?this .
+        }
+      }""" ] .
+
+cdifd:CDIFIdentifierTypeTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm used as a schema:propertyID should have a schema:identifier." ;
+    sh:property [ sh:message "identifier rules. a defined term should have an identifier that is a resolvable URI" ;
+            sh:minCount 1 ;
+            sh:or ( [ sh:nodeKind sh:Literal ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "identifier rules. a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "identifier rules. schema:url must be a URI with no spaces; we aren't testing to see if it resolves..." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:url ;
+                                                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ] ) ] ) ] ) ;
+            sh:path schema:identifier ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+          ?this a schema:DefinedTerm .
+          FILTER (
+            EXISTS { ?s schema:propertyID ?this . }
+          )
+        }""" ] .
+
+cdifd:CDIFLabeledLinkShape a sh:NodeShape ;
+    sh:property [ sh:message "A labeled link (a schema:CreativeWork given as a licence, terms of service, documentation, publishing principles, conditions of access, external definition or source) should have a schema:url." ;
+            sh:minCount 1 ;
+            sh:path schema:url ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            PREFIX spdx: <http://spdx.org/rdf/terms#>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            SELECT DISTINCT ?this WHERE {
+                ?s (schema:license|schema:conditionsOfAccess|schema:publishingPrinciples
+                    |schema:documentation|schema:termsOfService|spdx:license
+                    |cdif:externalDefinition|prov:wasDerivedFrom|schema:url) ?this .
+                ?this a schema:CreativeWork .
+            }
+        """ ] .
+
+cdifd:CDIFLabeledLinkUrlValueShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A schema:CreativeWork's schema:url should be an http(s), ftp(s), sftp, s3 or gs URL. Whether it resolves is not tested." ;
+            sh:path schema:url ;
+            sh:pattern "^(https?|ftps?|sftp|s3|gs)://[^\\s]+$" ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass schema:CreativeWork .
+
+cdifd:CDIFLinkRoleShape a sh:NodeShape ;
+    sh:property [ a sh:PropertyShape ;
+            sh:message "A schema:LinkRole must carry a schema:target naming what is linked to." ;
+            sh:minCount 1 ;
+            sh:path schema:target ],
+        [ a sh:PropertyShape ;
+            sh:class schema:EntryPoint ;
+            sh:message "The schema:target of a schema:LinkRole must be a schema:EntryPoint." ;
+            sh:path schema:target ],
+        [ a sh:PropertyShape ;
+            sh:message "A schema:LinkRole must carry a schema:linkRelationship saying how the target relates to the subject." ;
+            sh:minCount 1 ;
+            sh:path schema:linkRelationship ] ;
+    sh:targetClass schema:LinkRole .
+
+cdifd:CDIFOrganizationShape a sh:NodeShape ;
+    sh:message "Organization must have a non-empty schema:name or a schema:identifier; an @id alone is not enough. A name that is present but empty does not satisfy this." ;
+    sh:or ( [ sh:property cdifd:organizationNameProperty ] [ sh:property [ sh:message "an organization should have an identifier that is a URI; a ROR IRI (https://ror.org/...) is preferred" ;
+                        sh:minCount 1 ;
+                        sh:nodeKind sh:IRIOrLiteral ;
+                        sh:path schema:identifier ] ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "schema:name of an Organization, if given, must be a string." ;
+            sh:path schema:name ] ;
+    sh:targetClass schema:Organization .
+
+cdifd:CDIFPersonShape a sh:NodeShape ;
+    sh:message "A person must have a non-empty schema:name or an identifier; a name that is present but empty does not satisfy this. Affiliation to an organization is recommended." ;
+    sh:or ( [ sh:property [ sh:message "a person should have an identifier that is a URI; use of ORCID is strongly encouraged" ;
+                        sh:minCount 1 ;
+                        sh:nodeKind sh:IRIOrLiteral ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:personNameProperty ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "schema:name of a Person, if given, must be a string." ;
+            sh:path schema:name ],
+        [ sh:message "A Person's schema:contactPoint must be an IRI (e.g. mailto:) or give a schema:email or a schema:url." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:property [ sh:minCount 1 ;
+                                sh:path schema:email ] ] [ sh:property [ sh:minCount 1 ;
+                                sh:path schema:url ] ] ) ;
+            sh:path schema:contactPoint ],
+        cdifd:affiliationProperty,
+        cdifd:contactPointProperty ;
+    sh:targetClass schema:Person .
+
+cdifd:CDIFProvenanceConformsToShape a sh:NodeShape ;
+    sh:property [ a sh:PropertyShape ;
+            sh:hasValue <https://w3id.org/cdif/provenance/1.0> ;
+            sh:message "Metadata record must declare conformance to the CDIF provenance profile (https://w3id.org/cdif/provenance/1.0)" ;
+            sh:path dcterms:conformsTo ;
+            sh:severity sh:Violation ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            PREFIX dcat: <http://www.w3.org/ns/dcat#>
+            SELECT DISTINCT ?this WHERE {
+                ?this a schema:Dataset ;
+                      schema:additionalType dcat:CatalogRecord .
+                { ?this schema:about ?resource } UNION { ?resource schema:subjectOf ?this }
+                ?resource a schema:Dataset .
+            }
+        """ ] .
+
+cdifd:CDIFProvenanceShape a sh:NodeShape ;
+    sh:property [ sh:message "A dataset declaring CDIF provenance conformance should have at least one prov:wasGeneratedBy activity." ;
+            sh:minCount 1 ;
+            sh:path prov:wasGeneratedBy ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+       PREFIX schema: <http://schema.org/>
+            SELECT ?this
+            WHERE {
+              ?this a schema:Dataset .
+              MINUS {
+                ?this schema:additionalType ?at .
+                FILTER( ?at = <http://www.w3.org/ns/dcat#CatalogRecord> )
+              }
+              # Not a file inside a packaged download: the same exclusion as
+              # cdifCore's CDIFDatasetMandatoryShape (review SH-3.3-dsparts). A
+              # schema:hasPart of a distribution may be typed schema:Dataset, but
+              # it is a component of the download, not a documented dataset
+              # (release-guide review V6, 2026-12-04).
+              FILTER NOT EXISTS {
+                ?dsd schema:distribution ?dist .
+                ?dist schema:hasPart ?this .
+              }
+              # Not a member dataset of a collection: cdifCore's CDIFCollectionMemberShape
+              # states what a member needs.
+              FILTER NOT EXISTS {
+                ?coll schema:hasPart ?this .
+                { ?coll a schema:Dataset } UNION { ?coll a schema:Collection }
+                FILTER NOT EXISTS { ?coll a schema:DataDownload }
+                FILTER( EXISTS { ?coll schema:subjectOf ?collRecord } || NOT EXISTS { ?this schema:subjectOf ?ownRecord } )
+              }
+            }
+          """ ] .
+
+cdifd:CDIFRelationShape a sh:NodeShape ;
+    sh:message "On a dcat:Relationship, dcterms:relation names the related resource and dcat:hadRole (a skos:Concept) classifies the relation. A Relationship that also declares schema:CreativeWork is a labeled link as well, and CDIFLabeledLinkShape asks for its schema:url." ;
+    sh:property [ a sh:PropertyShape ;
+            sh:maxCount 1 ;
+            sh:message "dcterms:relation must be an @id reference to the related resource (recommended) or a URI-shaped string. DCMI recommends the URI form and permits the string form." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ) ;
+            sh:path dcterms:relation ;
+            sh:severity sh:Warning ],
+        [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:path schema:name ],
+        [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:path schema:description ],
+        [ a sh:PropertyShape ;
+            sh:message "dcat:hadRole should classify the role of the related resource: a dcat:Role (DCAT's declared range), or a skos:Concept, schema:DefinedTerm, @id reference or string." ;
+            sh:or ( [ sh:class dcat:Role ] [ sh:class skos:Concept ] [ sh:class schema:DefinedTerm ] [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ] ) ;
+            sh:path dcat:hadRole ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass dcat:Relationship .
+
+cdifd:CDIFRoleShape a sh:NodeShape ;
+    sh:description "https://cross-domain-interoperability-framework.github.io/cdifbook/metadata/schemaorgimplementation.html" ;
+    sh:message "a Role must be filled by a Person, Organization, or IRI reference to one, under schema:contributor, schema:agent or schema:participant (the property the Role sits under)" ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:or ( [ sh:class schema:Person ] [ sh:class schema:Organization ] [ sh:nodeKind sh:IRI ] ) ;
+                        sh:path schema:contributor ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:or ( [ sh:class schema:Person ] [ sh:class schema:Organization ] [ sh:nodeKind sh:IRI ] ) ;
+                        sh:path schema:agent ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:or ( [ sh:class schema:Person ] [ sh:class schema:Organization ] [ sh:nodeKind sh:IRI ] ) ;
+                        sh:path schema:participant ] ] ) ;
+    sh:property cdifd:roleNameProperty ;
+    sh:targetClass schema:Role .
+
+cdifd:CDIFadditionalPropertyShape a sh:NodeShape ;
+    sh:message "the context of an identifier, the PropertyValue provides the identifier value string-- either as a schema:value or a url. The value can be either a full URI or identifier token part of URI if a url is provided. url value must be a resolvable URI that identifies the resource." ;
+    sh:property [ sh:message "a value for the additional property must be provided." ;
+            sh:minCount 1 ;
+            sh:path schema:value ],
+        [ sh:datatype xsd:string ;
+            sh:message "a url for the additionalProperty is expected to be a resolvable HTTP URI, but we aren't testing to see if the URL resolves...." ;
+            sh:path schema:url ;
+            sh:pattern "^https?:\\/\\/[^\\s]+$" ;
+            sh:severity sh:Info ],
+        [ sh:message "An additional property should have a schema:propertyID identifying the kind of property it represents." ;
+            sh:minCount 1 ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:message "The propertyID identifies the kind of property represented. A propertyID must be a URI reference, a name string, or a schema:DefinedTerm." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        cdifd:additionalPropertyNameProperty ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a schema:PropertyValue .
+        {
+          ?this schema:name "example additional property" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+          ?s schema:additionalProperty ?this .
+        }
+      }""" ] .
+
+cdifd:ConceptShape a sh:NodeShape ;
+    sh:message "A SKOS Concept must have at least a prefLabel." ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:message "A skos:prefLabel must be a string or a language-tagged string." ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] ) ;
+            sh:path skos:prefLabel ],
+        cdifd:conceptPrefLabelProperty ;
+    sh:targetClass skos:Concept .
+
+cdifd:PropertyIDUriShouldBeIRIShape a sh:NodeShape ;
+    sh:message "schema:propertyID must be a JSON-LD IRI reference, a schema:DefinedTerm, or a label string that does not look like a URI or CURIE. Write a URI or CURIE as {\"@id\":\"...\"}." ;
+    sh:or ( [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] [ sh:datatype xsd:string ;
+                sh:not [ sh:pattern "^[A-Za-z][A-Za-z0-9+.\\-]*:[^\\s\"]+$" ] ] ) ;
+    sh:severity sh:Violation ;
+    sh:targetObjectsOf schema:propertyID .
+
+cdifd:agentInRoleDefinedTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm must have either a non-empty schema:name or a schema:identifier -- ideally both. A schema:name that is present but empty does not satisfy this." ;
+    sh:or ( [ sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+                        sh:minCount 1 ;
+                        sh:or ( [ sh:datatype xsd:string ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:url ;
+                                                                    sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:termLabelProperty ] ) ;
+    sh:targetClass schema:DefinedTerm .
+
+cdifd:cdifProvActivityShape a sh:NodeShape ;
+    sh:message "A cdifProvActivity must have at least one of schema:instrument, schema:object or schema:actionProcess" ;
+    sh:or ( [ sh:minCount 1 ;
+                sh:path schema:instrument ] [ sh:minCount 1 ;
+                sh:path schema:object ] [ sh:minCount 1 ;
+                sh:path schema:actionProcess ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A cdifProvActivity should specify a schema:startTime (ISO8601 date-time)" ;
+            sh:path schema:startTime ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "A cdifProvActivity should specify a schema:endTime (ISO8601 date-time)" ;
+            sh:path schema:endTime ;
+            sh:severity sh:Warning ],
+        [ sh:message "A schema:instrument value should be an IRI reference, or an instrument (schema:Product), software (schema:SoftwareApplication) or reagent (schema:DefinedTerm, schema:Product or schema:ChemicalSubstance)" ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:class schema:Product ] [ sh:class schema:SoftwareApplication ] [ sh:class schema:DefinedTerm ] [ sh:class schema:ChemicalSubstance ] ) ;
+            sh:path schema:instrument ;
+            sh:severity sh:Info ],
+        [ sh:in ( "schema:CompletedActionStatus" "schema:ActiveActionStatus" "schema:PotentialActionStatus" "schema:FailedActionStatus" "http://schema.org/CompletedActionStatus" "http://schema.org/ActiveActionStatus" "http://schema.org/PotentialActionStatus" "http://schema.org/FailedActionStatus" "https://schema.org/CompletedActionStatus" "https://schema.org/ActiveActionStatus" "https://schema.org/PotentialActionStatus" "https://schema.org/FailedActionStatus" ) ;
+            sh:message "schema:actionStatus should be one of: schema:CompletedActionStatus, schema:ActiveActionStatus, schema:PotentialActionStatus, schema:FailedActionStatus, as the CURIE or the full http:// or https://schema.org/ IRI" ;
+            sh:path schema:actionStatus ;
+            sh:severity sh:Warning ],
+        [ sh:message "schema:actionProcess should be a HowTo, IRI reference, or descriptive string" ;
+            sh:or ( [ sh:class schema:HowTo ] [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ] ) ;
+            sh:path schema:actionProcess ;
+            sh:severity sh:Info ],
+        [ sh:datatype xsd:string ;
+            sh:message "A cdifProvActivity should have a schema:description" ;
+            sh:path schema:description ;
+            sh:severity sh:Warning ],
+        [ sh:message "A cdifProvActivity should identify a responsible agent (schema:Person, schema:Organization, schema:Role/AgentInRole, or IRI reference)" ;
+            sh:or ( [ sh:class schema:Person ] [ sh:class schema:Organization ] [ sh:class schema:Role ] [ sh:nodeKind sh:IRI ] ) ;
+            sh:path schema:agent ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+	  PREFIX schema: <http://schema.org/>
+	  PREFIX prov: <http://www.w3.org/ns/prov#>
+	  SELECT DISTINCT ?this
+	    WHERE {
+	    ?this a prov:Activity , schema:Action .
+	    {
+	      FILTER NOT EXISTS { ?s ?p ?this . }
+	    }
+	    UNION
+	    {
+	      ?s prov:wasGeneratedBy ?this .
+	    }
+	  }""" ] .
+
+cdifd:cdifProvHowToShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A HowTo methodology must have a schema:name" ;
+            sh:minCount 1 ;
+            sh:path schema:name ;
+            sh:severity sh:Violation ],
+        [ sh:class schema:HowToStep ;
+            sh:message "HowTo steps should be of type schema:HowToStep" ;
+            sh:path schema:step ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass schema:HowTo .
+
+cdifd:cdifProvHowToStepShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A HowToStep must have a schema:name" ;
+            sh:minCount 1 ;
+            sh:path schema:name ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:integer ;
+            sh:message "A HowToStep should specify a schema:position (integer)" ;
+            sh:path schema:position ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass schema:HowToStep .
+
+cdifd:conceptBroaderNotSelfShape a sh:NodeShape ;
+    sh:sparql [ sh:message "A Concept must not declare itself as skos:broader (reflexive hierarchy)." ;
+            sh:select """
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this
+            WHERE {
+                $this skos:broader $this .
+            }
+        """ ] ;
+    sh:targetClass skos:Concept .
+
+cdifd:definedTermValueShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "schema:name (label) of a DefinedTerm, if given, must be a string." ;
+            sh:path schema:name ],
+        [ sh:message "schema:identifier of a DefinedTerm, if given, must be a string or a schema:PropertyValue." ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:class schema:PropertyValue ] ) ;
+            sh:path schema:identifier ] ;
+    sh:targetClass schema:DefinedTerm .
+
+cdifd:generatedByNode a sh:NodeShape ;
+    sh:property [ sh:message "A prov:used value must be an IRI (an @id reference) or a non-empty string" ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] ) ;
+            sh:path prov:used ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      PREFIX prov: <http://www.w3.org/ns/prov#>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a prov:Activity .
+        {
+          ?this schema:name "example generated by" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+          ?s prov:wasGeneratedBy ?this .
+        }
+      }""" ] .
+
+cdifd:geometryWktKeywordShape a sh:NodeShape ;
+    sh:severity sh:Warning ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "The geosparql:asWKT string does not start with the keyword for the geometry's sf: type." ;
+            sh:select """
+            PREFIX sf: <http://www.opengis.net/ont/sf#>
+            PREFIX geosparql: <http://www.opengis.net/ont/geosparql#>
+            SELECT $this WHERE {
+                $this a ?type ; geosparql:asWKT ?wkt .
+                BIND(UCASE(REPLACE(STR(?wkt), "^[^A-Za-z<]*(<[^>]*>)?[^A-Za-z]*", "")) AS ?body)
+                FILTER(
+                    (?type = sf:Point && !STRSTARTS(?body, "POINT")) ||
+                    (?type = sf:LineString && !STRSTARTS(?body, "LINESTRING")) ||
+                    (?type = sf:Polygon && !STRSTARTS(?body, "POLYGON")) ||
+                    (?type = sf:MultiPoint && !STRSTARTS(?body, "MULTIPOINT")) ||
+                    (?type = sf:MultiLineString && !STRSTARTS(?body, "MULTILINESTRING")) ||
+                    (?type = sf:MultiPolygon && !STRSTARTS(?body, "MULTIPOLYGON")) ||
+                    (?type = sf:GeometryCollection && !STRSTARTS(?body, "GEOMETRYCOLLECTION"))
+                )
+            }
+        """ ] ;
+    sh:targetObjectsOf geosparql:hasGeometry .
+
+cdifd:geometryWktShape a sh:NodeShape ;
+    sh:property [ sh:message "A geosparql:hasGeometry geometry must carry a geosparql:asWKT value." ;
+            sh:minCount 1 ;
+            sh:path geosparql:asWKT ],
+        [ sh:datatype geosparql:wktLiteral ;
+            sh:message "geosparql:asWKT should be a geosparql:wktLiteral: write it as {\"@type\": \"geosparql:wktLiteral\", \"@value\": \"...\"}, with @type a single string. An array @type does not produce a wktLiteral in RDF." ;
+            sh:path geosparql:asWKT ;
+            sh:severity sh:Warning ],
+        [ sh:in ( <http://www.opengis.net/ont/sf#Point> <http://www.opengis.net/ont/sf#LineString> <http://www.opengis.net/ont/sf#Polygon> <http://www.opengis.net/ont/sf#MultiPoint> <http://www.opengis.net/ont/sf#MultiLineString> <http://www.opengis.net/ont/sf#MultiPolygon> <http://www.opengis.net/ont/sf#GeometryCollection> ) ;
+            sh:maxCount 1 ;
+            sh:message "A geometry must be typed with exactly one of sf:Point, sf:LineString, sf:Polygon, sf:MultiPoint, sf:MultiLineString, sf:MultiPolygon or sf:GeometryCollection." ;
+            sh:minCount 1 ;
+            sh:path rdf:type ] ;
+    sh:targetObjectsOf geosparql:hasGeometry .
+
+cdifd:instrumentClassified a sh:NodeShape ;
+    sh:message "An instrument should carry a classification from a controlled vocabulary, in either schema:category or schema:additionalType." ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:category ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:additionalType ] ] ) ;
+    sh:severity sh:Warning ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+          ?s schema:instrument ?this .
+          FILTER (isIRI(?this) || isBlank(?this))
+          }""" ] .
+
+cdifd:instrumentNode a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "An instrument must have a name, and it must not be empty." ;
+            sh:minCount 1 ;
+            sh:minLength 1 ;
+            sh:path schema:name ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:description of an instrument, if given, must be a string." ;
+            sh:path schema:description ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+          ?s schema:instrument ?this .
+          FILTER (isIRI(?this) || isBlank(?this))
+          }""" ] .
+
+cdifd:linkRoleTargetUrlShape a sh:NodeShape ;
+    sh:property [ sh:message "The schema:target of a schema:LinkRole must give its schema:url." ;
+            sh:minCount 1 ;
+            sh:path schema:url ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            SELECT DISTINCT ?this WHERE { ?role a schema:LinkRole ; schema:target ?this . }
+        """ ] .
+
+cdifd:maintainerOrProviderContactPointShape a sh:NodeShape ;
+    sh:property [ sh:message "A maintainer or provider Person should have a contactPoint for users to reach" ;
+            sh:minCount 1 ;
+            sh:or ( [ sh:class schema:ContactPoint ] [ sh:nodeKind sh:IRI ] ) ;
+            sh:path schema:contactPoint ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            SELECT ?this WHERE {
+                { ?record schema:maintainer ?this . }
+                UNION
+                { ?record schema:provider ?this . }
+                ?this a schema:Person .
+            }
+        """ ] .
+
+cdifd:prefLabelUniqueLangShape a sh:NodeShape ;
+    sh:property [ sh:message "A Concept should have at most one skos:prefLabel per language tag (SKOS integrity condition S14)." ;
+            sh:path skos:prefLabel ;
+            sh:uniqueLang true ] ;
+    sh:targetClass skos:Concept .
+
+cdifd:spatialPlaceShape a sh:NodeShape ;
+    sh:message "Recommended: provide a spatial coverage description if applicable using schema:Place, identified by a place name, an identifier, point location(s) (GeoCoordinates), a GeoShape box or line, or a geosparql:hasGeometry WKT geometry." ;
+    sh:or ( [ sh:property [ sh:message "Spatial location MUST be specified either with GeoCoordinates lat/long pairs or with GeoShape Line or Box." ;
+                        sh:minCount 1 ;
+                        sh:or ( [ sh:node cdifd:geoCoordinatesNode ] [ sh:node cdifd:geoShapeNode ] ) ;
+                        sh:path schema:geo ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:or ( [ sh:datatype xsd:string ] [ sh:node cdifd:spatialExtentDefinedTermShape ] ) ;
+                        sh:path schema:name ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:or ( [ sh:nodeKind sh:IRIOrLiteral ] [ sh:class schema:PropertyValue ] ) ;
+                        sh:path schema:identifier ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path geosparql:hasGeometry ] ] ) ;
+    sh:severity sh:Warning ;
+    sh:targetClass schema:Place .
+
+cdifd:additionalPropertyNameProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a name for the additional property must be provided, and must not be empty." ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:affiliationProperty a sh:PropertyShape ;
+    sh:message "Optional: an affiliation must have object schema:Organization" ;
+    sh:or ( [ sh:class schema:Organization ] [ sh:nodeKind sh:IRI ] ) ;
+    sh:path schema:affiliation ;
+    sh:severity sh:Warning .
+
+cdifd:conceptPrefLabelProperty a sh:PropertyShape ;
+    sh:message "Every skos:Concept must have at least one skos:prefLabel." ;
+    sh:minCount 1 ;
+    sh:path skos:prefLabel .
+
+cdifd:contactPointProperty a sh:PropertyShape ;
+    sh:message "A Person should have a contactPoint (schema:ContactPoint or mailto: IRI)" ;
+    sh:minCount 1 ;
+    sh:or ( [ sh:class schema:ContactPoint ] [ sh:nodeKind sh:IRI ] ) ;
+    sh:path schema:contactPoint ;
+    sh:severity sh:Info .
+
+cdifd:geoCoordinatesNode a sh:NodeShape ;
+    sh:message "GeoCoodinates must include latitude between -90 and 90, and longitude between -180 and 180." ;
+    sh:property [ sh:maxValue 90.0 ;
+            sh:minCount 1 ;
+            sh:minValue -90.0 ;
+            sh:or ( [ sh:datatype xsd:double ] [ sh:datatype xsd:integer ] ) ;
+            sh:path schema:latitude ],
+        [ sh:maxValue 180.0 ;
+            sh:minCount 1 ;
+            sh:minValue -180.0 ;
+            sh:or ( [ sh:datatype xsd:double ] [ sh:datatype xsd:integer ] ) ;
+            sh:path schema:longitude ] ;
+    sh:targetClass schema:GeoCoordinates .
+
+cdifd:geoShapeNode a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "geoshape must include a line or box geometry as a string of latitude longitude pairs" ;
+            sh:minCount 1 ;
+            sh:path [ sh:alternativePath ( schema:line schema:box ) ] ] ;
+    sh:targetClass schema:GeoShape .
+
+cdifd:organizationNameProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a label (schema:name) for the Organization must be provided, and must not be empty" ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:personNameProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a name for the person must be provided, and must not be empty." ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:roleNameProperty a sh:PropertyShape ;
+    sh:message "a Role must provide a roleName, ideally the value is a term from a controlled vocabulary or an IRI for a role concept. For terms from a vocabulary, recommend using schema:DefinedTerm" ;
+    sh:minCount 1 ;
+    sh:or ( [ sh:datatype xsd:string ] [ sh:class schema:DefinedTerm ] ) ;
+    sh:path schema:roleName .
+
+cdifd:spatialExtentDefinedTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm must have either a non-empty schema:name or a schema:identifier -- ideally both. A schema:name that is present but empty does not satisfy this." ;
+    sh:or ( [ sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+                        sh:minCount 1 ;
+                        sh:or ( [ sh:nodeKind sh:IRIOrLiteral ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:url ;
+                                                                    sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:termLabelProperty ] ) ;
+    sh:targetClass schema:DefinedTerm .
+
+cdifd:termLabelProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a label (schema:name) for the term must be provided, and must not be empty" ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
