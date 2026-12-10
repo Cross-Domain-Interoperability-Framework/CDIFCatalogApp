@@ -269,6 +269,89 @@ def test_what_a_file_is_comes_from_its_content_not_its_name(db):
     assert record["received_format"] == "cdif-jsonld" and record["status"] == "published"
 
 
+CORE_11 = "https://w3id.org/cdif/core/1.1"
+DISCOVERY_11 = "https://w3id.org/cdif/discovery/1.1"
+
+
+def _scalar_types(value):
+    """The inverse of validate.listify_types: collapse every one-item @type list to a bare string,
+    the shape a converter or a JSON-LD compaction can leave behind."""
+    if isinstance(value, dict):
+        return {
+            k: (value[k][0] if k == "@type" and isinstance(value[k], list) and len(value[k]) == 1 else _scalar_types(value[k]))
+            for k in value
+        }
+    if isinstance(value, list):
+        return [_scalar_types(v) for v in value]
+    return value
+
+
+def test_a_scalar_type_is_coerced_to_a_list_so_the_record_still_publishes(db):
+    # A record whose @type is a bare string (not a one-item list) is the same JSON-LD, but the
+    # profile schema requires a list; the catalog coerces it rather than reporting "should be a list".
+    scalar = json.dumps(_scalar_types(json.loads(COMPLETE)))
+    assert '"@type": "schema:Dataset"' in scalar  # the top-level @type really is a bare string now
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", scalar)}))
+    record = records(db, source)["a.json"]
+    assert record["status"] == "published" and record["validation"]["valid"] is True
+    assert record["published"]["@type"] == ["schema:Dataset"]  # stored as a list
+
+
+def test_a_record_is_checked_against_the_cdif_version_it_declares(db):
+    # A record declaring CDIF 1.1 is checked against the 1.1 profile, not the catalog's 2.0 default.
+    rec = json.loads(MINIMAL)
+    rec["schema:subjectOf"]["dcterms:conformsTo"] = [{"@id": CORE_11}, {"@id": DISCOVERY_11}]
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", json.dumps(rec))}))
+    record = records(db, source)["a.json"]
+    assert record["profile"] == "CoreDiscovery-1.1"
+    assert {CORE_11, DISCOVERY_11} == set(record["validation"]["declared"])
+
+
+def test_a_cdif_record_whose_declared_conformance_is_unknown_is_claimed(db):
+    # The record declares a conformance the catalog holds no profile for, so the catalog works out
+    # which CDIF profiles the content actually reaches and checks (and claims) against those.
+    rec = json.loads(COMPLETE)
+    rec["schema:subjectOf"]["dcterms:conformsTo"] = [{"@id": "https://w3id.org/cdif/complexCitation/0.1"}]
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", json.dumps(rec))}))
+    record = records(db, source)["a.json"]
+    assert record["profile"] == "CoreDiscovery" and record["status"] == "published"
+    claimed = {c["@id"] for c in record["published"]["schema:subjectOf"]["dcterms:conformsTo"]}
+    assert "https://w3id.org/cdif/core/2.0" in claimed
+
+
+def test_content_in_no_schema_we_know_is_rejected(db):
+    # Parseable JSON, but not metadata in any schema the catalog recognises.
+    source = new_source(db)
+    job = harvest(db, source, Folder({"x.json": ("30-Mar-2024 12:01", '{"foo": "bar"}')}))
+    assert job["stats"]["errored"] == 1
+    assert "unrecognized metadata content" in job["errors"][0]["message"]
+    rec = records(db, source)["x.json"]
+    assert rec["status"] == "rejected" and "public" not in rec["labels"]
+    assert rec["received"] == '{"foo": "bar"}' and rec["published"] is None and rec["source_cdif"] is None
+
+
+def test_jsonld_that_reaches_no_cdif_profile_is_rejected(db):
+    # Recognised as CDIF JSON-LD (it names a CDIF URI) and it converts, but it declares a profile
+    # the catalog does not hold and its content reaches no CDIF profile we hold, so the catalog
+    # cannot identify it as CDIF: it is rejected, not kept as an invalid CDIF record.
+    doc = {
+        "@context": {"schema": "http://schema.org/", "dcterms": "http://purl.org/dc/terms/"},
+        "@type": "schema:Dataset",
+        "schema:subjectOf": {
+            "@type": "schema:Dataset",
+            "dcterms:conformsTo": [{"@id": "https://w3id.org/cdif/complexCitation/0.1"}],
+        },
+    }
+    source = new_source(db)
+    job = harvest(db, source, Folder({"empty.json": ("30-Mar-2024 12:01", json.dumps(doc))}))
+    assert job["stats"]["errored"] == 1 and "unrecognized metadata content" in job["errors"][0]["message"]
+    rec = records(db, source)["empty.json"]
+    assert rec["status"] == "rejected" and rec["published"] is None
+
+
 def test_robots_txt_is_obeyed_unless_the_source_says_to_ignore_it(db):
     source = new_source(db)
     folder = Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL)})

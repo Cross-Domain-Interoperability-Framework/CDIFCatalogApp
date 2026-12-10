@@ -69,7 +69,7 @@ def test_a_ddi_cdi_xml_record_converts_to_a_record_that_passes_the_profile():
 
 def test_a_datacite_record_converts_to_a_record_that_passes_the_profile_it_reaches():
     text = of_format("DataCite/examples", "*.xml", "datacite-xml")
-    record, profile = convert.claim(convert.to_cdif(detect(text), text), "CoreDiscovery")
+    record, profile, _ = convert.claim(convert.to_cdif(detect(text), text), "CoreDiscovery")
     assert validate.check_record(profile, record)["valid"] is True
     assert record["schema:name"] and record["@id"].startswith("http")
 
@@ -154,12 +154,12 @@ DATASET = {
 def test_the_levels_a_converted_record_claims_follow_its_content():
     assert converters.conformance(DATASET) == (CORE,)
     assert converters.conformance({**DATASET, "schema:temporalCoverage": ["2020/2021"]}) == (CORE, DISCOVERY)
-    record, profile = convert.claim(json.loads(json.dumps(DATASET)), "CoreDiscovery")
+    record, profile, identified = convert.claim(json.loads(json.dumps(DATASET)), "CoreDiscovery")
     # the claim it arrived with is replaced; a claim that is not a CDIF level is kept
     assert [c["@id"] for c in record["schema:subjectOf"]["dcterms:conformsTo"]] == [CORE, "https://example.org/other"]
-    assert profile == "cdifCore"
-    record, profile = convert.claim({**json.loads(json.dumps(DATASET)), "schema:spatialCoverage": [{"schema:name": "Here"}]}, "CoreDiscovery")
-    assert profile == "CoreDiscovery"
+    assert profile == "cdifCore" and identified is True
+    record, profile, identified = convert.claim({**json.loads(json.dumps(DATASET)), "schema:spatialCoverage": [{"schema:name": "Here"}]}, "CoreDiscovery")
+    assert profile == "CoreDiscovery" and identified is True
 
 
 def test_a_level_whose_content_rules_are_broken_is_not_claimed():
@@ -255,8 +255,8 @@ def test_a_dde_profile_is_not_claimed_without_what_it_requires(monkeypatch):
 
 def test_a_record_that_reaches_no_level_gets_the_fallback_claim_so_the_check_can_say_why():
     bare = {k: v for k, v in json.loads(json.dumps(DATASET)).items() if k != "schema:identifier"}
-    record, profile = convert.claim(bare, "CoreDiscovery")
-    assert profile == "CoreDiscovery"
+    record, profile, identified = convert.claim(bare, "CoreDiscovery")
+    assert profile == "CoreDiscovery" and identified is False
     assert {CORE, DISCOVERY} <= {c["@id"] for c in record["schema:subjectOf"]["dcterms:conformsTo"]}
 
 

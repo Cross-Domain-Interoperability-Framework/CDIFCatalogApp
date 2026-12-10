@@ -83,7 +83,9 @@ def test_uploaded_files_are_converted_checked_and_stored_like_harvested_ones(cli
     assert found["a.json"]["status"] == "published" and found["a.json"]["received_format"] == "cdif-jsonld"
     assert found["dc.xml"]["status"] == "published" and found["dc.xml"]["received_format"] == "dublin-core"
     assert found["bad.json"]["status"] == "invalid" and "must be fixed" in errors["bad.json"]
-    assert found["notes.txt"]["status"] == "invalid" and found["notes.txt"]["received"] == "hello"
+    # plain text is in no schema the catalog knows, so it is rejected, not kept as invalid
+    assert found["notes.txt"]["status"] == "rejected" and found["notes.txt"]["received"] == "hello"
+    assert "unrecognized metadata content" in errors["notes.txt"]
 
 
 def test_adding_files_to_a_batch_reads_only_what_is_new_or_replaced(client, db):

@@ -65,6 +65,15 @@ FORMATS = {
     "unknown": ("an unrecognised format", None),
 }
 
+# Formats that mean "this parsed, but it is not metadata in a schema we know": the content
+# announced itself as JSON/XML/Turtle/JSON-LD but matched no known kind. A harvested record of one
+# of these is rejected as unrecognised content, rather than kept for a later retry (which is what
+# happens to a recognised format whose converter is simply not connected yet). Malformed content
+# (`json-invalid`, `xml-invalid`) is not here: it keeps its own, more specific parse-error message.
+UNRECOGNISED = {
+    "unknown", "json-other", "jsonld-other", "xml-other", "rdfxml-other", "turtle-other",
+}
+
 
 @dataclass(frozen=True)
 class Detected:

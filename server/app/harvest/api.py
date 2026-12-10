@@ -162,7 +162,10 @@ def list_source_records(source_id: UUID, status: str | None = None) -> list:
             args,
         ).fetchall()
     return [
-        {"id": str(r["id"]), "identifier": r["source_identifier"], "status": r["status"], "reason": _reason(r["validation"])}
+        {
+            "id": str(r["id"]), "identifier": r["source_identifier"], "status": r["status"],
+            "reason": _reason(r["validation"]) or ("unrecognized metadata content" if r["status"] == "rejected" else None),
+        }
         for r in rows
     ]
 

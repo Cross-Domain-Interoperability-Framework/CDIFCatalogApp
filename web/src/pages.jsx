@@ -296,7 +296,7 @@ const OUTCOMES = [
   ['deleted', 'withdrawn'], ['errored', 'with errors'], ['waiting', 'still waiting'],
 ];
 const RUNNING = ['new', 'running'];
-const FAILED_STATUSES = ['invalid', 'conflict'];  // records kept but not published, with a reason
+const FAILED_STATUSES = ['invalid', 'conflict', 'rejected'];  // records kept but not published, with a reason
 
 const FREQUENCIES = ['MANUAL', 'DAILY', 'WEEKLY', 'BIWEEKLY', 'MONTHLY'];
 const FREQUENCY_LABEL = {
