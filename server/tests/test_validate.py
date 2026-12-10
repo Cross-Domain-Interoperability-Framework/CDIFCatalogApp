@@ -275,7 +275,13 @@ def rule_messages(profile):
     return {" ".join(str(o).split()) for o in validate.load(profile)["shapes"].objects(None, sh.message)}
 
 
-PROFILES = ["CoreDiscovery", "cdifCore"]
+PROFILES = [
+    "CoreDiscovery", "cdifCore",
+    # CDIF 1.1 profiles, pinned from the metadataBuildingBlocks profiles-v1.1 tag.
+    "CoreDiscovery-1.1", "cdifCore-1.1", "cdifDiscovery-1.1", "cdifDataDescription-1.1",
+    "cdifDataStructure-1.1", "cdifManifest-1.1", "cdifProvenance-1.1", "cdifCodelist-1.1",
+    "cdifConceptScheme-1.1", "cdifComplete-1.1", "xasDocument-1.1",
+]
 
 
 @pytest.mark.parametrize("profile", PROFILES)

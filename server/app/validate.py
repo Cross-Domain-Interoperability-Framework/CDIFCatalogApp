@@ -38,10 +38,15 @@ def load(profile: str) -> dict:
     folder = PROFILE_DIR / profile
     schema = json.loads((folder / "schema.json").read_text(encoding="utf-8"))
     shapes = Graph().parse(folder / "rules.shacl", format="turtle")
-    context_schema = schema["properties"]["@context"]["properties"]
+    # Some pinned profiles' schemas have no top-level @context or schema:subjectOf (several CDIF
+    # levels, such as manifest and data_structure); read defensively. The prefixes are only used
+    # by `prepare` on the form path, which runs against the composite form profiles that do carry
+    # a @context; a profile without one is reached only by the harvest path, which does not use them.
+    props = schema.get("properties") or {}
+    context_schema = (props.get("@context") or {}).get("properties") or {}
     # A composite profile's schema requires its addresses outright. A single level's schema asks
     # only that something is declared, and its address is in the conformance file beside it.
-    conformance = _conformance_uris(schema["properties"]["schema:subjectOf"])
+    conformance = _conformance_uris(props.get("schema:subjectOf") or {})
     declaration = folder / "conformance.json"
     if not conformance and declaration.is_file():
         conformance = {json.loads(declaration.read_text(encoding="utf-8"))["conformsTo"]}
@@ -50,7 +55,7 @@ def load(profile: str) -> dict:
         "shapes": shapes,
         # prefix -> the namespace the schema pins it to
         "prefixes": {p: s["const"] for p, s in context_schema.items() if "const" in s},
-        "fields": [p for p in schema["properties"] if not p.startswith("@")],
+        "fields": [p for p in props if not p.startswith("@")],
         "conformance": sorted(conformance),
         "schema": schema,
     }
