@@ -266,7 +266,8 @@ def test_the_profile_to_check_against_follows_what_the_record_declares():
     assert set(validate.load("CoreDiscovery")["conformance"]) == {core, discovery}
     assert validate.profile_for([core, discovery, "https://w3id.org/cdif/data_description/2.0"], "Fallback") == "CoreDiscovery"
     assert validate.profile_for([core], "Fallback") == "cdifCore"
-    assert validate.profile_for([discovery], "Fallback") == "Fallback"  # declares less than any profile asks
+    assert validate.profile_for([discovery], "Fallback") == "cdifDiscovery"  # the discovery level is pinned too now
+    assert validate.profile_for(["https://w3id.org/cdif/made-up/9.9"], "Fallback") == "Fallback"  # no profile asks for it
     assert validate.profile_for([], "Fallback") == "Fallback"
 
 
@@ -277,6 +278,9 @@ def rule_messages(profile):
 
 PROFILES = [
     "CoreDiscovery", "cdifCore",
+    # The rest of the CDIF 2.0 profiles, pinned from the same snapshot-2026-12-08 tag.
+    "cdifAccess", "cdifCodelist", "cdifConceptScheme", "cdifDataDescription", "cdifDataStructure",
+    "cdifDiscovery", "cdifManifest", "cdifProvenance", "cdifComplete", "cdifNIAID", "xasDocument",
     # CDIF 1.1 profiles, pinned from the metadataBuildingBlocks profiles-v1.1 tag.
     "CoreDiscovery-1.1", "cdifCore-1.1", "cdifDiscovery-1.1", "cdifDataDescription-1.1",
     "cdifDataStructure-1.1", "cdifManifest-1.1", "cdifProvenance-1.1", "cdifCodelist-1.1",

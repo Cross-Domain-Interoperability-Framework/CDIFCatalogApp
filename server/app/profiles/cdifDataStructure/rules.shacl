@@ -1,0 +1,1020 @@
+@prefix cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/> .
+@prefix cdifd: <https://cdif.org/validation/0.1/shacl#> .
+@prefix dcat: <http://www.w3.org/ns/dcat#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix schema: <http://schema.org/> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+cdifd:AdditionalTypeUriShouldBeIRIShape a sh:NodeShape ;
+    sh:message "schema:additionalType must be a JSON-LD IRI reference, a schema:DefinedTerm, or a label string that does not look like a URI or CURIE. Write a URI or CURIE as {\"@id\":\"...\"}; an inline skos:Concept needs an @id." ;
+    sh:or ( [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] [ sh:datatype xsd:string ;
+                sh:not [ sh:pattern "^[A-Za-z][A-Za-z0-9+.\\-]*:[^\\s\"]+$" ] ] ) ;
+    sh:severity sh:Violation ;
+    sh:targetObjectsOf schema:additionalType .
+
+cdifd:CDIFCodelistAccessShape a sh:NodeShape ;
+    sh:message "Either schema:license or schema:conditionsOfAccess must be provided." ;
+    sh:or ( [ a sh:PropertyShape ;
+                sh:minCount 1 ;
+                sh:path schema:license ] [ a sh:PropertyShape ;
+                sh:minCount 1 ;
+                sh:path schema:conditionsOfAccess ] ) ;
+    sh:targetClass skos:ConceptScheme .
+
+cdifd:CDIFCodelistConceptDefinitionShape a sh:NodeShape ;
+    sh:property [ a sh:PropertyShape ;
+            sh:message "Definitions should be included for codelist items (skos:definition)." ;
+            sh:minCount 1 ;
+            sh:path skos:definition ;
+            sh:severity sh:Info ] ;
+    sh:targetObjectsOf skos:hasTopConcept,
+        skos:narrower .
+
+cdifd:CDIFCodelistConceptPrefLabelShape a sh:NodeShape ;
+    sh:message "skos:prefLabel is required on every concept." ;
+    sh:or ( [ sh:class skos:Concept ] [ sh:minCount 1 ;
+                sh:path skos:prefLabel ] ) ;
+    sh:targetObjectsOf skos:hasTopConcept,
+        skos:narrower .
+
+cdifd:CDIFCodelistConceptShape a sh:NodeShape ;
+    sh:message "A CDIF codelist concept must have a resolvable IRI as @id." ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:message "skos:notation is required on every concept." ;
+            sh:minCount 1 ;
+            sh:path skos:notation ],
+        [ a sh:PropertyShape ;
+            sh:class skos:Concept ;
+            sh:message "skos:broader should reference a skos:Concept." ;
+            sh:path skos:broader ;
+            sh:severity sh:Warning ],
+        [ a sh:PropertyShape ;
+            sh:class skos:ConceptScheme ;
+            sh:message "Every concept must declare skos:inScheme referencing its ConceptScheme." ;
+            sh:minCount 1 ;
+            sh:path skos:inScheme ] ;
+    sh:targetObjectsOf skos:hasTopConcept,
+        skos:narrower .
+
+cdifd:CDIFCodelistNarrowerBroaderShape a sh:NodeShape ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "A concept given as a skos:narrower value must declare skos:broader pointing back to its parent ({?parent})." ;
+            sh:select """
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this ?parent
+            WHERE {
+                ?parent skos:narrower $this .
+                $this skos:inScheme ?scheme .
+                FILTER NOT EXISTS { $this skos:broader ?parent }
+            }
+        """ ] ;
+    sh:targetObjectsOf skos:narrower .
+
+cdifd:CDIFCodelistShape a sh:NodeShape ;
+    sh:message "A CDIF codelist must have a resolvable IRI as @id." ;
+    sh:nodeKind sh:IRI ;
+    sh:property [ a sh:PropertyShape ;
+            sh:message "schema:identifier is required on a CDIF codelist (string or PropertyValue)." ;
+            sh:minCount 1 ;
+            sh:path schema:identifier ],
+        [ a sh:PropertyShape ;
+            sh:message "A codelist should have at most one skos:prefLabel per language tag (SKOS integrity condition S14)." ;
+            sh:path skos:prefLabel ;
+            sh:uniqueLang true ],
+        [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:message "schema:dateModified is required, as an ISO 8601 date: YYYY, YYYY-MM, YYYY-MM-DD or a date-time." ;
+            sh:minCount 1 ;
+            sh:path schema:dateModified ;
+            sh:pattern "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01])(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])?)?)?)?$" ],
+        [ a sh:PropertyShape ;
+            sh:class skos:Concept ;
+            sh:message "A codelist must declare at least one skos:hasTopConcept." ;
+            sh:minCount 1 ;
+            sh:path skos:hasTopConcept ] ;
+    sh:targetClass skos:ConceptScheme .
+
+cdifd:CDIFContactPointShape a sh:NodeShape ;
+    sh:message "a contact point should give an e-mail address or a contact web page (schema:url); an e-mail address is strongly recommended" ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:email ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:url ] ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:flags "i" ;
+            sh:message "a contact point e-mail address should be well formed" ;
+            sh:path schema:email ;
+            sh:pattern "^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$" ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "a contact point web page should be an http(s) URL" ;
+            sh:path schema:url ;
+            sh:pattern "^https?://[^\\s]+$" ;
+            sh:severity sh:Info ] ;
+    sh:severity sh:Info ;
+    sh:targetClass schema:ContactPoint .
+
+cdifd:CDIFDataStructureConformsToShape a sh:NodeShape ;
+    sh:property [ a sh:PropertyShape ;
+            sh:hasValue <https://w3id.org/cdif/data_structure/2.0> ;
+            sh:message "A catalog record on a dataset using CDIF data structure properties should include dcterms:conformsTo <https://w3id.org/cdif/data_structure/2.0>." ;
+            sh:minCount 1 ;
+            sh:path dcterms:conformsTo ;
+            sh:severity sh:Violation ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+			PREFIX schema: <http://schema.org/>
+			PREFIX dcat: <http://www.w3.org/ns/dcat#>
+			SELECT DISTINCT ?this WHERE {
+			    ?this a schema:Dataset ;
+			          schema:additionalType dcat:CatalogRecord .
+			    { ?this schema:about ?resource } UNION { ?resource schema:subjectOf ?this }
+			    ?resource a schema:Dataset .
+			}
+		""" ] .
+
+cdifd:CDIFDefinedTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm must have a name (label), an identifier, OR a termCode. All three are recommended." ;
+    sh:or ( [ sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+                        sh:minCount 1 ;
+                        sh:or ( [ sh:datatype xsd:string ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                                    sh:message "value expected to be a resolvable http URI, but we aren't testing to see if the URL resolves..." ;
+                                                                    sh:minCount 1 ;
+                                                                    sh:path schema:url ;
+                                                                    sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:termLabelProperty ] [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "a termCode (short code or notation) for the term within its vocabulary" ;
+                        sh:minCount 1 ;
+                        sh:path schema:termCode ] ] ) ;
+    sh:property [ sh:message "inDefinedTermSet identifies the controlled vocabulary from which this term comes; should be a URI or string identifier" ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ] ) ;
+            sh:path schema:inDefinedTermSet ;
+            sh:severity sh:Info ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:termCode (a short code or notation for the term within its vocabulary, analogous to skos:notation), if given, must be a string." ;
+            sh:path schema:termCode ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:name (label) of a DefinedTerm, if given, must be a string." ;
+            sh:path schema:name ],
+        [ sh:message "schema:identifier of a DefinedTerm, if given, must be a string or a schema:PropertyValue." ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:class schema:PropertyValue ] ) ;
+            sh:path schema:identifier ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a schema:DefinedTerm .
+        {
+          ?this schema:name "example defined term" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+         VALUES ?p {
+            schema:linkRelationship
+            schema:measurementTechnique
+            schema:keywords
+            schema:name
+          }
+         ?s ?p ?this .
+        }
+      }""" ] .
+
+cdifd:CDIFIdentifierShape a sh:NodeShape ;
+    sh:message "identifier rules. the context of an identifier, the PropertyValue provides the identifier value string-- either as a schema:value or a url. The value can be either a full URI or identifier token part of URI if a url is provided. url value must be a resolvable URI that identifies the resource." ;
+    sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "identifier rules. a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                        sh:minCount 1 ;
+                        sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                        sh:message "identifier rules. schema:url must be a URI with no spaces; we aren't testing to see if it resolves..." ;
+                        sh:minCount 1 ;
+                        sh:path schema:url ;
+                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ] ) ;
+    sh:property [ sh:message "identifier rules. schema:url should be a resolvable http(s) URL, e.g. https://doi.org/10.5066/F7VX0DMQ." ;
+            sh:path schema:url ;
+            sh:pattern "^https?://[^\\s]+$" ;
+            sh:severity sh:Warning ],
+        [ sh:message "identifier rules. for an identifier, the property ID is expected to specify an identifier scheme. Get values from https://registry.identifiers.org/registry/ for interoperability" ;
+            sh:minCount 1 ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:message "identifier rules. schema:propertyID, if given, must be an IRI, a non-empty string, or a schema:DefinedTerm naming the identifier scheme." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "identifier rules. schema:value of an identifier, if given, must be a string." ;
+            sh:path schema:value ],
+        [ sh:datatype xsd:string ;
+            sh:message "identifier rules. schema:url of an identifier, if given, must be a string." ;
+            sh:path schema:url ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a schema:PropertyValue .
+        {
+          ?this schema:propertyID "example identifier" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+          ?s schema:identifier ?this .
+        }
+      }""" ] .
+
+cdifd:CDIFIdentifierTypeTermShape a sh:NodeShape ;
+    sh:message "A DefinedTerm used as a schema:propertyID should have a schema:identifier." ;
+    sh:property [ sh:message "identifier rules. a defined term should have an identifier that is a resolvable URI" ;
+            sh:minCount 1 ;
+            sh:or ( [ sh:nodeKind sh:Literal ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "identifier rules. a value for the identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                        sh:message "identifier rules. schema:url must be a URI with no spaces; we aren't testing to see if it resolves..." ;
+                                                        sh:minCount 1 ;
+                                                        sh:path schema:url ;
+                                                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ] ) ] ) ] ) ;
+            sh:path schema:identifier ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      SELECT DISTINCT ?this
+        WHERE {
+          ?this a schema:DefinedTerm .
+          FILTER (
+            EXISTS { ?s schema:propertyID ?this . }
+          )
+        }""" ] .
+
+cdifd:CDIFLabeledLinkShape a sh:NodeShape ;
+    sh:property [ sh:message "A labeled link (a schema:CreativeWork given as a licence, terms of service, documentation, publishing principles, conditions of access, external definition or source) should have a schema:url." ;
+            sh:minCount 1 ;
+            sh:path schema:url ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            PREFIX spdx: <http://spdx.org/rdf/terms#>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            SELECT DISTINCT ?this WHERE {
+                ?s (schema:license|schema:conditionsOfAccess|schema:publishingPrinciples
+                    |schema:documentation|schema:termsOfService|spdx:license
+                    |cdif:externalDefinition|prov:wasDerivedFrom|schema:url) ?this .
+                ?this a schema:CreativeWork .
+            }
+        """ ] .
+
+cdifd:CDIFLabeledLinkUrlValueShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A schema:CreativeWork's schema:url should be an http(s), ftp(s), sftp, s3 or gs URL. Whether it resolves is not tested." ;
+            sh:path schema:url ;
+            sh:pattern "^(https?|ftps?|sftp|s3|gs)://[^\\s]+$" ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass schema:CreativeWork .
+
+cdifd:CDIFOrganizationShape a sh:NodeShape ;
+    sh:message "Organization must have a non-empty schema:name or a schema:identifier; an @id alone is not enough. A name that is present but empty does not satisfy this." ;
+    sh:or ( [ sh:property cdifd:organizationNameProperty ] [ sh:property [ sh:message "an organization should have an identifier that is a URI; a ROR IRI (https://ror.org/...) is preferred" ;
+                        sh:minCount 1 ;
+                        sh:nodeKind sh:IRIOrLiteral ;
+                        sh:path schema:identifier ] ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "schema:name of an Organization, if given, must be a string." ;
+            sh:path schema:name ] ;
+    sh:targetClass schema:Organization .
+
+cdifd:CDIFPersonShape a sh:NodeShape ;
+    sh:message "A person must have a non-empty schema:name or an identifier; a name that is present but empty does not satisfy this. Affiliation to an organization is recommended." ;
+    sh:or ( [ sh:property [ sh:message "a person should have an identifier that is a URI; use of ORCID is strongly encouraged" ;
+                        sh:minCount 1 ;
+                        sh:nodeKind sh:IRIOrLiteral ;
+                        sh:path schema:identifier ] ] [ sh:property cdifd:personNameProperty ] ) ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "schema:name of a Person, if given, must be a string." ;
+            sh:path schema:name ],
+        [ sh:message "A Person's schema:contactPoint must be an IRI (e.g. mailto:) or give a schema:email or a schema:url." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:property [ sh:minCount 1 ;
+                                sh:path schema:email ] ] [ sh:property [ sh:minCount 1 ;
+                                sh:path schema:url ] ] ) ;
+            sh:path schema:contactPoint ],
+        cdifd:affiliationProperty,
+        cdifd:contactPointProperty ;
+    sh:targetClass schema:Person .
+
+cdifd:CDIFRelationShape a sh:NodeShape ;
+    sh:message "On a dcat:Relationship, dcterms:relation names the related resource and dcat:hadRole (a skos:Concept) classifies the relation. A Relationship that also declares schema:CreativeWork is a labeled link as well, and CDIFLabeledLinkShape asks for its schema:url." ;
+    sh:property [ a sh:PropertyShape ;
+            sh:maxCount 1 ;
+            sh:message "dcterms:relation must be an @id reference to the related resource (recommended) or a URI-shaped string. DCMI recommends the URI form and permits the string form." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:pattern "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$" ] ) ;
+            sh:path dcterms:relation ;
+            sh:severity sh:Warning ],
+        [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:path schema:name ],
+        [ a sh:PropertyShape ;
+            sh:datatype xsd:string ;
+            sh:maxCount 1 ;
+            sh:path schema:description ],
+        [ a sh:PropertyShape ;
+            sh:message "dcat:hadRole should classify the role of the related resource: a dcat:Role (DCAT's declared range), or a skos:Concept, schema:DefinedTerm, @id reference or string." ;
+            sh:or ( [ sh:class dcat:Role ] [ sh:class skos:Concept ] [ sh:class schema:DefinedTerm ] [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ] ) ;
+            sh:path dcat:hadRole ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass dcat:Relationship .
+
+cdifd:CDIFVariableMeasuredShape a sh:NodeShape ;
+    sh:property [ sh:message "a variable should carry a schema:propertyID identifying the concept it measures." ;
+            sh:minCount 1 ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:message "a variableMeasured should have a text description explaining the variable" ;
+            sh:minCount 1 ;
+            sh:minLength 10 ;
+            sh:path schema:description ;
+            sh:severity sh:Info ],
+        [ sh:datatype xsd:string ;
+            sh:message "schema:description of a variableMeasured, if given, must be a string." ;
+            sh:path schema:description ;
+            sh:severity sh:Warning ],
+        [ sh:message "measurementTechnique describes how the variable values were determined" ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path schema:measurementTechnique ;
+            sh:severity sh:Info ],
+        [ sh:message "a propertID must be a uri reference, a name string, or a schema:DefinedTerm" ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ;
+                        sh:property [ sh:message "a defined term should have an identifier that is a resolvable URI" ;
+                                sh:minCount 1 ;
+                                sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                                            sh:minLength 5 ] [ sh:and ( [ sh:class schema:PropertyValue ] [ sh:or ( [ sh:property [ sh:datatype xsd:string ;
+                                                                            sh:message "a value for the definedTerm identifier should be provided; can provide either full URI or identifier token part of URI if a url is provided." ;
+                                                                            sh:minCount 1 ;
+                                                                            sh:path schema:value ] ] [ sh:property [ sh:datatype xsd:string ;
+                                                                            sh:message "value must be a resolvable URL, but we aren't testing to see if the URL resolves..... Can't get xsd:anyURI to work with JSON Schema validation..." ;
+                                                                            sh:minCount 1 ;
+                                                                            sh:path schema:url ;
+                                                                            sh:pattern "^https?:\\/\\/[^\\s]+$" ] ] ) ] ) ] ) ;
+                                sh:path schema:identifier ] ] ) ;
+            sh:path schema:propertyID ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "unitText identifies the unit of measurement as a string" ;
+            sh:path schema:unitText ;
+            sh:severity sh:Info ],
+        [ sh:message "unitCode identifies the unit of measurement, preferably as a URI from QUDT or similar vocabulary" ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path schema:unitCode ;
+            sh:severity sh:Info ],
+        [ sh:message "minValue is the minimum numeric value in the dataset for this variable" ;
+            sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] [ sh:datatype xsd:double ] ) ;
+            sh:path schema:minValue ;
+            sh:severity sh:Info ],
+        [ sh:message "maxValue is the maximum numeric value in the dataset for this variable" ;
+            sh:or ( [ sh:datatype xsd:decimal ] [ sh:datatype xsd:integer ] [ sh:datatype xsd:double ] ) ;
+            sh:path schema:maxValue ;
+            sh:severity sh:Info ],
+        cdifd:name3Property,
+        cdifd:nameRequiredProperty ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+      PREFIX schema: <http://schema.org/>
+      PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+      SELECT DISTINCT ?this
+        WHERE {
+        ?this a ?vt .
+        VALUES ?vt { schema:PropertyValue schema:PropertyValueSpecification }
+        {
+          ?this schema:name "example variable measured" .
+          FILTER NOT EXISTS { ?s ?p ?this . }
+        }
+        Union
+        {
+          ?s schema:variableMeasured ?this .
+        }
+        Union
+        {
+          ?this a cdi:InstanceVariable .
+        }
+      }""" ] .
+
+cdifd:CDIFxasInstanceVariableShape a sh:NodeShape ;
+    sh:property [ sh:message "cdif:physicalDataType is recommended (optional) on a cdi:InstanceVariable; none is given." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/physicalDataType> ;
+            sh:severity sh:Warning ],
+        [ sh:message "a cdif:physicalDataType must be an IRI, a non-empty string, a skos:Concept, or a schema:DefinedTerm." ;
+            sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
+                        sh:minLength 1 ] [ sh:class skos:Concept ] [ sh:class schema:DefinedTerm ] ) ;
+            sh:path <https://w3id.org/cdif/physicalDataType> ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass cdi:InstanceVariable .
+
+cdifd:ConceptShape a sh:NodeShape ;
+    sh:message "A SKOS Concept must have at least a prefLabel." ;
+    sh:nodeKind sh:BlankNodeOrIRI ;
+    sh:property [ sh:message "A skos:prefLabel must be a string or a language-tagged string." ;
+            sh:or ( [ sh:datatype xsd:string ] [ sh:datatype rdf:langString ] ) ;
+            sh:path skos:prefLabel ],
+        cdifd:conceptPrefLabelProperty ;
+    sh:targetClass skos:Concept .
+
+cdifd:InstanceVariableRepresentedVariableExclusivityShape a sh:NodeShape ;
+    sh:property [ sh:maxCount 0 ;
+            sh:message "cdif:takesSubstantiveValuesFrom is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/takesSubstantiveValuesFrom> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:takesSentinelValuesFrom is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must be declared on the RepresentedVariable, not duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/takesSentinelValuesFrom> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:hasIntendedDataType is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/hasIntendedDataType> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:describedUnitOfMeasure is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/describedUnitOfMeasure> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:unitOfMeasureKind is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/unitOfMeasureKind> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:measures is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/measures> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:externalDefinition is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/externalDefinition> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:usesConcept is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/usesConcept> ],
+        [ sh:maxCount 0 ;
+            sh:message "cdif:definition is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ;
+            sh:path <https://w3id.org/cdif/definition> ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            SELECT DISTINCT ?this
+            WHERE {
+                ?this a cdi:InstanceVariable .
+                ?this cdif:isDefinedByRepresentedVariable ?rv .
+                FILTER ( isIRI(?rv) || isBlank(?rv) )
+            }""" ] .
+
+cdifd:PropertyIDUriShouldBeIRIShape a sh:NodeShape ;
+    sh:message "schema:propertyID must be a JSON-LD IRI reference, a schema:DefinedTerm, or a label string that does not look like a URI or CURIE. Write a URI or CURIE as {\"@id\":\"...\"}." ;
+    sh:or ( [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] [ sh:datatype xsd:string ;
+                sh:not [ sh:pattern "^[A-Za-z][A-Za-z0-9+.\\-]*:[^\\s\"]+$" ] ] ) ;
+    sh:severity sh:Violation ;
+    sh:targetObjectsOf schema:propertyID .
+
+cdifd:QualifiesCoherenceShape a sh:NodeShape ;
+    sh:severity sh:Warning ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "cdif:qualifies @id should reference the @id of another variableMeasured instance variable defined for the same dataset." ;
+            sh:select """
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX schema: <http://schema.org/>
+            SELECT $this (cdif:qualifies AS ?path) (?target AS ?value)
+            WHERE {
+                $this cdif:qualifies ?target .
+                FILTER NOT EXISTS {
+                    ?dataset schema:variableMeasured ?target .
+                    ?dataset schema:variableMeasured $this .
+                }
+            }""" ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX schema: <http://schema.org/>
+            SELECT DISTINCT ?this
+            WHERE {
+                ?this a cdi:InstanceVariable .
+                ?this cdif:role "Attribute" .
+            }""" ] .
+
+cdifd:QualifiesNotAllowedWithoutAttributeShape a sh:NodeShape ;
+    sh:property [ sh:maxCount 0 ;
+            sh:message "cdif:qualifies should not be used when cdif:role is absent or not Attribute." ;
+            sh:path <https://w3id.org/cdif/qualifies> ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX schema: <http://schema.org/>
+            SELECT DISTINCT ?this
+            WHERE {
+                ?this a cdi:InstanceVariable .
+                FILTER (
+                    NOT EXISTS { ?this cdif:role ?role . }
+                    ||
+                    EXISTS { ?this cdif:role ?role . FILTER (?role != "Attribute") }
+                )
+            }""" ] .
+
+cdifd:QualifiesRequiredForAttributeShape a sh:NodeShape ;
+    sh:property [ sh:message "cdif:qualifies is required when cdif:role is Attribute." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/qualifies> ;
+            sh:severity sh:Violation ],
+        [ sh:message "cdif:qualifies must be an object with an @id referencing another instance variable defined for this dataset." ;
+            sh:nodeKind sh:BlankNodeOrIRI ;
+            sh:path <https://w3id.org/cdif/qualifies> ;
+            sh:severity sh:Violation ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX schema: <http://schema.org/>
+            SELECT DISTINCT ?this
+            WHERE {
+                ?this a cdi:InstanceVariable .
+                ?this cdif:role "Attribute" .
+            }""" ] .
+
+cdifd:catalogRecordAdditionalTypeIRIShape a sh:NodeShape ;
+    sh:property [ sh:message "Every schema:additionalType of a catalog record must be an IRI reference, written {\"@id\": ...}." ;
+            sh:nodeKind sh:IRI ;
+            sh:path schema:additionalType ;
+            sh:severity sh:Violation ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            SELECT ?this
+            WHERE {
+                ?this <http://schema.org/additionalType> <http://www.w3.org/ns/dcat#CatalogRecord> .
+            }
+        """ ] .
+
+cdifd:catalogRecordNotAClassShape a sh:NodeShape ;
+    sh:message "dcat:CatalogRecord must not be an @type. Type the catalog record schema:Dataset and give dcat:CatalogRecord in schema:additionalType as the IRI reference {\"@id\": \"dcat:CatalogRecord\"}." ;
+    sh:not [ sh:nodeKind sh:BlankNodeOrIRI ] ;
+    sh:severity sh:Violation ;
+    sh:targetClass dcat:CatalogRecord .
+
+cdifd:cdifCategoryStatisticShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:CategoryStatistics must carry a cdif:for value naming its category." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/for> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:CategoryStatistics must carry at least one cdif:statistic entry." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/statistic> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:CategoryStatistics .
+
+cdifd:cdifDataStructure_DimensionalDataStructureShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:DimensionalDataStructure must have at least one cdi:DimensionComponent." ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:qualifiedMinCount 1 ;
+            sh:qualifiedValueShape [ sh:or ( [ sh:class cdi:DimensionComponent ] [ sh:not [ sh:property [ sh:minCount 1 ;
+                                                sh:path rdf:type ] ] ] ) ] ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:DimensionalDataStructure must carry at least one cdif:hasDataStructureComponent." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:DimensionalDataStructure may not have Identifier, VariableDescriptor or VariableValue components." ;
+            sh:not [ sh:or ( [ sh:class cdi:IdentifierComponent ] [ sh:class cdi:VariableDescriptorComponent ] [ sh:class cdi:VariableValueComponent ] ) ] ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:DimensionalDataStructure .
+
+cdifd:cdifDataStructure_ForeignKeyShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdif:ForeignKey must carry cdif:references (an @id-reference to the key it points at); a foreign key that references nothing is not a foreign key." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/references> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdif:ForeignKey must carry at least one cdif:isComposedOf (a cdi:ComponentPosition naming a variable in the key)." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/isComposedOf> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass <https://w3id.org/cdif/ForeignKey> .
+
+cdifd:cdifDataStructure_LongDataStructureShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:LongDataStructure must carry at least one cdif:hasDataStructureComponent." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:LongDataStructure may not have Measure or Dimension components." ;
+            sh:not [ sh:or ( [ sh:class cdi:MeasureComponent ] [ sh:class cdi:DimensionComponent ] ) ] ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:LongDataStructure must have exactly one IdentifierComponent." ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:qualifiedMaxCount 1 ;
+            sh:qualifiedMinCount 1 ;
+            sh:qualifiedValueShape [ sh:class cdi:IdentifierComponent ] ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:LongDataStructure must have exactly one VariableDescriptorComponent." ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:qualifiedMaxCount 1 ;
+            sh:qualifiedMinCount 1 ;
+            sh:qualifiedValueShape [ sh:class cdi:VariableDescriptorComponent ] ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:LongDataStructure must have exactly one VariableValueComponent." ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:qualifiedMaxCount 1 ;
+            sh:qualifiedMinCount 1 ;
+            sh:qualifiedValueShape [ sh:class cdi:VariableValueComponent ] ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:LongDataStructure .
+
+cdifd:cdifDataStructure_WideDataStructureShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:WideDataStructure must carry at least one cdif:hasDataStructureComponent." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ],
+        [ sh:message "A cdi:WideDataStructure may not have Dimension or VariableDescriptor or VariableValue components." ;
+            sh:not [ sh:or ( [ sh:class cdi:DimensionComponent ] [ sh:class cdi:VariableDescriptorComponent ] [ sh:class cdi:VariableValueComponent ] ) ] ;
+            sh:path <https://w3id.org/cdif/hasDataStructureComponent> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:WideDataStructure .
+
+cdifd:cdifDataStructure_abstractStructureShape a sh:NodeShape ;
+    sh:message "cdi:DataStructure is abstract: type the structure cdi:DimensionalDataStructure, cdi:LongDataStructure or cdi:WideDataStructure instead." ;
+    sh:not [ sh:nodeKind sh:BlankNodeOrIRI ] ;
+    sh:severity sh:Violation ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select "SELECT ?this WHERE { ?this a <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/DataStructure> }" ] .
+
+cdifd:cdifDataStructure_inlineStructureShape a sh:NodeShape ;
+    sh:severity sh:Warning ;
+    sh:sparql [ sh:message "A distribution's cdif:isStructuredBy names a structure that is not defined in this document (no cdif:hasDataStructureComponent on it here). That is allowed when the structure is published elsewhere; otherwise define its components inline or on a node with that @id in this document." ;
+            sh:select """
+			SELECT $this WHERE {
+				$this <http://schema.org/distribution> ?dist .
+				?dist <https://w3id.org/cdif/isStructuredBy> ?s .
+				FILTER NOT EXISTS { ?s <https://w3id.org/cdif/hasDataStructureComponent> ?c }
+			}
+		""" ] ;
+    sh:targetClass schema:Dataset .
+
+cdifd:cdifDescriptorValueDomainShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:DescriptorValueDomain must carry at least one cdif:takesValuesFrom entry." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/takesValuesFrom> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:DescriptorValueDomain .
+
+cdifd:cdifDescriptorVariableShape a sh:NodeShape ;
+    sh:property [ sh:maxCount 1 ;
+            sh:message "A cdi:DescriptorVariable must reference exactly one cdi:DescriptorValueDomain via cdif:hasValuesFrom." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasValuesFrom> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:DescriptorVariable .
+
+cdifd:cdifDimensionComponentShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:DimensionComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/isDefinedByVariable> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:DimensionComponent .
+
+cdifd:cdifEnumerationDomainShape a sh:NodeShape ;
+    sh:property [ sh:datatype xsd:string ;
+            sh:message "A cdif:EnumerationDomain should carry a schema:name (human-readable label)" ;
+            sh:minCount 1 ;
+            sh:path schema:name ;
+            sh:severity sh:Warning ],
+        [ sh:message "A cdif:EnumerationDomain should carry cdif:references (a skos:ConceptScheme or @id-reference to the codification); if it does not, schema:description must say what values the domain admits" ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/references> ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass <https://w3id.org/cdif/EnumerationDomain> .
+
+cdifd:cdifEnumerationDomainValuesStatedShape a sh:NodeShape ;
+    sh:message "A cdif:EnumerationDomain must either carry cdif:references (the codelist whose concepts define its values) or schema:description (prose stating what values it admits). It carries neither, so nothing says what this domain enumerates." ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path <https://w3id.org/cdif/references> ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:description ] ] ) ;
+    sh:severity sh:Violation ;
+    sh:targetClass <https://w3id.org/cdif/EnumerationDomain> .
+
+cdifd:cdifIdentifierComponentShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:IdentifierComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/isDefinedByVariable> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:IdentifierComponent .
+
+cdifd:cdifKeyShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdif:PrimaryKey must have at least one cdif:isComposedOf entry (an @id-reference to a cdi:InstanceVariable)." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/isComposedOf> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass <https://w3id.org/cdif/PrimaryKey> .
+
+cdifd:cdifQualifiesTargetShape a sh:NodeShape ;
+    sh:message "cdif:qualifies must not point at another cdi:AttributeComponent: its target is the component whose observations are being qualified. The JSON Schema enforces this for an inline target; this shape covers a target given as an {@id} reference." ;
+    sh:not [ sh:class cdi:AttributeComponent ] ;
+    sh:severity sh:Violation ;
+    sh:targetObjectsOf <https://w3id.org/cdif/qualifies> .
+
+cdifd:cdifRepresentedVariable_RepresentedVariableShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:RepresentedVariable should carry at least one cdif:name: a plain string. CDIF flattens DDI-CDI's dt-ObjectName wrapper; writing the wrapper here fails the JSON Schema." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/name> ;
+            sh:severity sh:Warning ],
+        [ sh:message "A cdi:RepresentedVariable should carry at least one cdif:usesConcept naming the concept(s) it expresses." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/usesConcept> ;
+            sh:severity sh:Info ] ;
+    sh:targetClass cdi:RepresentedVariable .
+
+cdifd:cdifRepresentedVariable_UnitTypeShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:UnitType should carry at least one cdif:name: a plain string. CDIF flattens DDI-CDI's dt-ObjectName wrapper; writing the wrapper here fails the JSON Schema." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/name> ;
+            sh:severity sh:Warning ] ;
+    sh:targetClass cdi:UnitType .
+
+cdifd:cdifSentinelValueDomainShape a sh:NodeShape ;
+    sh:message "A cdif:SentinelValueDomain must carry at least one of cdif:takesValuesFrom or cdif:recommendedDataType" ;
+    sh:or ( [ sh:minCount 1 ;
+                sh:path <https://w3id.org/cdif/takesValuesFrom> ] [ sh:minCount 1 ;
+                sh:path <https://w3id.org/cdif/recommendedDataType> ] ) ;
+    sh:property [ sh:message "A cdif:SentinelValueDomain should carry a cdif:displayLabel (human-readable label)" ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/displayLabel> ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "A cdif:SentinelValueDomain's cdif:displayLabel must be a string." ;
+            sh:path <https://w3id.org/cdif/displayLabel> ;
+            sh:severity sh:Warning ] ;
+    sh:severity sh:Violation ;
+    sh:targetClass <https://w3id.org/cdif/SentinelValueDomain> .
+
+cdifd:cdifStatisticsCollectionShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:StatisticsCollection must reference at least one cdi:Statistics node via cdif:hasStatistics." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasStatistics> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:StatisticsCollection .
+
+cdifd:cdifStatisticsShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:Statistics node must carry at least one cdif:statistic entry." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/statistic> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:Statistics .
+
+cdifd:cdifSubstantiveValueDomainShape a sh:NodeShape ;
+    sh:message "A cdif:SubstantiveValueDomain must carry at least one of cdif:takesValuesFrom or cdif:recommendedDataType" ;
+    sh:or ( [ sh:minCount 1 ;
+                sh:path <https://w3id.org/cdif/takesValuesFrom> ] [ sh:minCount 1 ;
+                sh:path <https://w3id.org/cdif/recommendedDataType> ] ) ;
+    sh:property [ sh:message "A cdif:SubstantiveValueDomain should carry a cdif:displayLabel (human-readable label)" ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/displayLabel> ;
+            sh:severity sh:Warning ],
+        [ sh:datatype xsd:string ;
+            sh:message "A cdif:SubstantiveValueDomain's cdif:displayLabel must be a string." ;
+            sh:path <https://w3id.org/cdif/displayLabel> ;
+            sh:severity sh:Warning ] ;
+    sh:severity sh:Violation ;
+    sh:targetClass <https://w3id.org/cdif/SubstantiveValueDomain> .
+
+cdifd:cdifValueAndConceptDescriptionBoundsShape a sh:NodeShape ;
+    sh:severity sh:Violation ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "cdif:maximumValueInclusive and cdif:maximumValueExclusive both state the upper limit, and nothing checks that the two agree. W3C tabular-metadata 5.11.2, the source of these properties, treats specifying both as an error: keep one." ;
+            sh:select """
+			PREFIX cdif: <https://w3id.org/cdif/>
+			SELECT DISTINCT $this (cdif:maximumValueInclusive AS ?path) (?inc AS ?value)
+			WHERE {
+				$this cdif:maximumValueInclusive ?inc .
+				$this cdif:maximumValueExclusive ?exc .
+			}""" ],
+        [ a sh:SPARQLConstraint ;
+            sh:message "cdif:minimumValueInclusive and cdif:minimumValueExclusive both state the lower limit, and nothing checks that the two agree. W3C tabular-metadata 5.11.2, the source of these properties, treats specifying both as an error: keep one." ;
+            sh:select """
+			PREFIX cdif: <https://w3id.org/cdif/>
+			SELECT DISTINCT $this (cdif:minimumValueInclusive AS ?path) (?inc AS ?value)
+			WHERE {
+				$this cdif:minimumValueInclusive ?inc .
+				$this cdif:minimumValueExclusive ?exc .
+			}""" ] ;
+    sh:targetClass cdi:ValueAndConceptDescription .
+
+cdifd:cdifValueDomainContinuousNotEnumerableShape a sh:NodeShape ;
+    sh:severity sh:Violation ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "A value domain classified Continuous cannot also take its values from an enumeration: a continuous scale has uncountably many values. Either drop cdif:takesValuesFrom, or classify the domain Nominal or Ordinal." ;
+            sh:select """
+			PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+			PREFIX cdif: <https://w3id.org/cdif/>
+			SELECT DISTINCT $this (cdif:takesValuesFrom AS ?path) (?level AS ?value)
+			WHERE {
+				$this cdif:takesValuesFrom ?enum .
+				$this cdif:isDescribedBy ?vacd .
+				?vacd cdif:classificationLevel ?level .
+				FILTER (STR(?level) = "Continuous")
+			}""" ] ;
+    sh:targetClass <https://w3id.org/cdif/SentinelValueDomain>,
+        <https://w3id.org/cdif/SubstantiveValueDomain> .
+
+cdifd:cdifValueDomainEnumerationRedundancyShape a sh:NodeShape ;
+    sh:severity sh:Warning ;
+    sh:sparql [ a sh:SPARQLConstraint ;
+            sh:message "This value domain names an enumeration in cdif:takesValuesFrom and also defines its values by a bound or a logical expression. The codelist and the description then state the value set twice, with nothing checking that the two agree; prefer the codelist, and keep cdif:isDescribedBy for cdif:classificationLevel and cdif:description." ;
+            sh:select """
+			PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+			PREFIX cdif: <https://w3id.org/cdif/>
+			SELECT DISTINCT $this (?p AS ?path) (?v AS ?value)
+			WHERE {
+				$this cdif:takesValuesFrom ?enum .
+				$this cdif:isDescribedBy ?vacd .
+				?vacd ?p ?v .
+				FILTER (?p IN (
+					cdif:logicalExpression,
+					cdif:minimumValueInclusive, cdif:minimumValueExclusive,
+					cdif:maximumValueInclusive, cdif:maximumValueExclusive
+				))
+			}""" ] ;
+    sh:targetClass <https://w3id.org/cdif/SentinelValueDomain>,
+        <https://w3id.org/cdif/SubstantiveValueDomain> .
+
+cdifd:cdifVariableDescriptorComponentShape a sh:NodeShape ;
+    sh:property [ sh:message "A cdi:VariableDescriptorComponent must carry an inline cdi:DescriptorVariable via cdif:isDefinedByDescriptorVariable." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/isDefinedByDescriptorVariable> ;
+            sh:severity sh:Violation ],
+        [ sh:class cdi:VariableValueComponent ;
+            sh:maxCount 1 ;
+            sh:message "cdif:refersTo on a cdi:VariableDescriptorComponent must be an object reference to a cdi:VariableValueComponent in the same data structure." ;
+            sh:path <https://w3id.org/cdif/refersTo> ;
+            sh:severity sh:Violation ] ;
+    sh:targetClass cdi:VariableDescriptorComponent .
+
+cdifd:componentPositionShape a sh:NodeShape ;
+    sh:class cdi:ComponentPosition ;
+    sh:message "A cdif:isComposedOf entry must be typed cdi:ComponentPosition." ;
+    sh:property [ sh:maxCount 1 ;
+            sh:message "A cdi:ComponentPosition in a key must carry exactly one cdif:indexes, an @id reference to the variable at that position." ;
+            sh:minCount 1 ;
+            sh:nodeKind sh:IRI ;
+            sh:path <https://w3id.org/cdif/indexes> ;
+            sh:severity sh:Violation ],
+        [ sh:datatype xsd:integer ;
+            sh:maxCount 1 ;
+            sh:message "A cdi:ComponentPosition in a key must carry exactly one cdif:value, the variable's 1-based integer position." ;
+            sh:minCount 1 ;
+            sh:minInclusive 1 ;
+            sh:path <https://w3id.org/cdif/value> ;
+            sh:severity sh:Violation ] ;
+    sh:targetObjectsOf <https://w3id.org/cdif/isComposedOf> .
+
+cdifd:componentRoleAgreementShape a sh:NodeShape ;
+    sh:severity sh:Warning ;
+    sh:sparql [ sh:message "The variable this component names has cdif:role \"{?role}\", but the component is a {?ctype}, which corresponds to role \"{?expected}\". Within a data structure the component type governs: correct the variable's cdif:role or remove it." ;
+            sh:select """
+            SELECT $this ?value ?role ?ctype ?expected WHERE {
+                # No VALUES: SHACL forbids it in a SPARQL constraint (pyshacl then fails
+                # the whole validation, not just this shape).
+                $this a ?ct .
+                BIND ( IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/IdentifierComponent>, "UnitIdentifier",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/MeasureComponent>, "Measure",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/AttributeComponent>, "Attribute",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/DimensionComponent>, "Dimension",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableDescriptorComponent>, "Descriptor",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableValueComponent>, "ReferenceVariable",
+                       "")))))) AS ?expected )
+                FILTER ( ?expected != "" )
+                BIND ( REPLACE(STR(?ct), "^http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/", "cdi:") AS ?ctype )
+                {
+                    $this <https://w3id.org/cdif/isDefinedByVariable> ?value .
+                    ?value <https://w3id.org/cdif/role> ?role .
+                } UNION {
+                    $this <https://w3id.org/cdif/isDefinedByVariable> ?rv .
+                    ?value <https://w3id.org/cdif/isDefinedByRepresentedVariable> ?rv ;
+                           <https://w3id.org/cdif/role> ?role .
+                }
+                FILTER ( STR(?role) != ?expected )
+            }
+        """ ] ;
+    sh:targetClass cdi:AttributeComponent,
+        cdi:DimensionComponent,
+        cdi:IdentifierComponent,
+        cdi:MeasureComponent,
+        cdi:VariableDescriptorComponent,
+        cdi:VariableValueComponent .
+
+cdifd:conceptBroaderNotSelfShape a sh:NodeShape ;
+    sh:sparql [ sh:message "A Concept must not declare itself as skos:broader (reflexive hierarchy)." ;
+            sh:select """
+            PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+            SELECT $this
+            WHERE {
+                $this skos:broader $this .
+            }
+        """ ] ;
+    sh:targetClass skos:Concept .
+
+cdifd:dimensionGroupShape a sh:NodeShape ;
+    sh:class cdi:DimensionGroup ;
+    sh:message "The value of cdif:usesDimensionGroup must be a cdi:DimensionGroup." ;
+    sh:property [ sh:message "A cdi:DimensionGroup must list its dimension components in cdif:hasDimensionComponent." ;
+            sh:minCount 1 ;
+            sh:path <https://w3id.org/cdif/hasDimensionComponent> ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX cdif: <https://w3id.org/cdif/>
+            SELECT DISTINCT ?this WHERE {
+                ?structure cdif:usesDimensionGroup ?this .
+                FILTER EXISTS { ?this ?p ?o }
+            }
+        """ ] .
+
+cdifd:maintainerOrProviderContactPointShape a sh:NodeShape ;
+    sh:property [ sh:message "A maintainer or provider Person should have a contactPoint for users to reach" ;
+            sh:minCount 1 ;
+            sh:or ( [ sh:class schema:ContactPoint ] [ sh:nodeKind sh:IRI ] ) ;
+            sh:path schema:contactPoint ;
+            sh:severity sh:Warning ] ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            SELECT ?this WHERE {
+                { ?record schema:maintainer ?this . }
+                UNION
+                { ?record schema:provider ?this . }
+                ?this a schema:Person .
+            }
+        """ ] .
+
+cdifd:prefLabelUniqueLangShape a sh:NodeShape ;
+    sh:property [ sh:message "A Concept should have at most one skos:prefLabel per language tag (SKOS integrity condition S14)." ;
+            sh:path skos:prefLabel ;
+            sh:uniqueLang true ] ;
+    sh:targetClass skos:Concept .
+
+cdifd:affiliationProperty a sh:PropertyShape ;
+    sh:message "Optional: an affiliation must have object schema:Organization" ;
+    sh:or ( [ sh:class schema:Organization ] [ sh:nodeKind sh:IRI ] ) ;
+    sh:path schema:affiliation ;
+    sh:severity sh:Warning .
+
+cdifd:conceptPrefLabelProperty a sh:PropertyShape ;
+    sh:message "Every skos:Concept must have at least one skos:prefLabel." ;
+    sh:minCount 1 ;
+    sh:path skos:prefLabel .
+
+cdifd:contactPointProperty a sh:PropertyShape ;
+    sh:message "A Person should have a contactPoint (schema:ContactPoint or mailto: IRI)" ;
+    sh:minCount 1 ;
+    sh:or ( [ sh:class schema:ContactPoint ] [ sh:nodeKind sh:IRI ] ) ;
+    sh:path schema:contactPoint ;
+    sh:severity sh:Info .
+
+cdifd:name3Property a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "variable name is <3 characters, is this name useful?" ;
+    sh:minLength 3 ;
+    sh:path schema:name ;
+    sh:severity sh:Warning .
+
+cdifd:nameRequiredProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "variableMeasured must have a non-empty schema:name." ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:organizationNameProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a label (schema:name) for the Organization must be provided, and must not be empty" ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:personNameProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a name for the person must be provided, and must not be empty." ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+
+cdifd:termLabelProperty a sh:PropertyShape ;
+    sh:datatype xsd:string ;
+    sh:message "a label (schema:name) for the term must be provided, and must not be empty" ;
+    sh:minCount 1 ;
+    sh:minLength 1 ;
+    sh:path schema:name .
+

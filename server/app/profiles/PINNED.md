@@ -27,6 +27,27 @@ version. Profiles of different CDIF versions may be pinned side by side (see bel
 stays correct because a version's conformance addresses (`.../core/2.0`) never overlap another's
 (`.../core/1.1`), so `profile_for` and `level_for` never mix versions.
 
+## CDIF 2.0 profiles
+
+`CoreDiscovery` and `cdifCore` are the two the submission form needs; the rest of the CDIF 2.0
+profiles are pinned here too, from the same `snapshot-2026-12-08` tag, so a harvested 2.0 record is
+validated against the level its own catalog record declares (`validate.profile_for`), the same way
+1.1 records are.
+
+- **Pinned (13):** `CoreDiscovery`, `cdifCore`, `cdifAccess`, `cdifCodelist`, `cdifConceptScheme`,
+  `cdifDataDescription`, `cdifDataStructure`, `cdifDiscovery`, `cdifManifest`, `cdifProvenance`,
+  `cdifComplete`, `cdifNIAID`, `xasDocument`. Single levels take their `conformance.json` from
+  `_sources/profiles/cdifProfile/<profile>/`; composites take `schema.json` from
+  `_sources/profiles/cdifCompositeProfile/<profile>/` and name their conformance in the schema.
+- **Not pinned:** `DiscoveryDataDescription` and `DiscoveryDataDescriptionStructure` — in this
+  snapshot both declare exactly `core/2.0` + `discovery/2.0` under `schema:subjectOf` (the
+  data-description and data-structure levels contribute no conformance address of their own), which
+  is identical to `CoreDiscovery`, so `profile_for` could never tell the three apart. Pin them when
+  the upstream schema gives them a distinct conformance declaration. (An mBB quirk.)
+- **Messages:** `server/app/messages/<profile>.json` — entries shared with the existing 2.0 and 1.1
+  wording are reused verbatim; the rest were authored in plain British English. Every 2.0 profile is
+  in the `PROFILES` list in `test_validate.py`.
+
 ## CDIF 1.1 profiles (`<profile>-1.1`)
 
 A harvested record is validated against the profile its own catalog record declares
