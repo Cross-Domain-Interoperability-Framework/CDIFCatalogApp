@@ -219,6 +219,7 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `POST /api/harvest/uploads` | Take a batch of metadata files, as text, and queue a run over them. Body: `{files: [{name, content}], title?, source?, organisation?}`. `title` names a new batch; `source` adds the files to an earlier one, replacing by name. |
 | `POST /api/harvest/sources/{id}/jobs` | Queue a run. Refused while one is in progress. |
 | `POST /api/harvest/sources/{id}/clear` | Remove a source's records and runs, keeping the source itself. |
+| `POST /api/harvest/sources/{id}/reprocess` | Re-check a source's stored records against the profiles installed now, fetching nothing. Use it after a profile is added or changed: re-derivation can re-route a record, publish one that could not be checked before, or unpublish one a stricter profile now rejects. Withdrawn records are left alone. Refused while a run is in progress. Returns `{reprocessed, changed, by_status}`. |
 | `GET /api/harvest/jobs/{id}` | A run: its state, counts by outcome, and its errors by stage (each naming the record it is about). |
 | `GET /api/harvest/records/{id}` | A harvested record that did not publish, for an admin to see why: its status, the text as received and its format, the CDIF it became (null if it could not be mapped), and the validation findings. |
 | `POST /api/harvest/jobs/{id}/abort` | Stop a run. |

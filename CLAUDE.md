@@ -277,6 +277,18 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   `running` until `abort_stale` clears them (24 h by default).
 - **Records missing from a source are withdrawn at the end of a run, and only if no fetch
   failed in it.** A retry run never withdraws and never counts as the last clean run.
+- **A record's routing is decided when it is harvested, not when it is read, so adding a profile
+  does not re-route records already stored.** Which profile a record is checked against, and its
+  status, are worked out in `run._derive` from the installed profiles at harvest time; an
+  ordinary run then skips unchanged content by hash, so a record harvested before a profile
+  existed keeps its old answer. `POST /api/harvest/sources/{id}/reprocess` (`run.reprocess_source`)
+  re-derives a source's current records from the text in `records.received`, with no fetch, so a
+  new profile can take effect. `_derive` is the one derivation both harvesting and reprocessing
+  use. Reprocessing writes a record back only where the result changed (so `changed_at`, and the
+  sitemap, move only for records that really changed), leaves withdrawn records alone (re-deriving
+  one would resurrect it), and — being a re-check against stricter rules — can unpublish a record
+  a newer profile now rejects, so it is an explicit admin action, not automatic. It is API-only;
+  no button is wired into the harvest page yet.
 - **Git Bash rewrites `/srv/...` arguments into Windows paths.** Prefix a `docker compose exec`
   that passes a container path with `MSYS_NO_PATHCONV=1`.
 - **`web/vite.config.js` is baked into the web image**, not mounted. A proxy change needs the

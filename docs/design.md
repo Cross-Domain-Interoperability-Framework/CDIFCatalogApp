@@ -77,7 +77,7 @@ Records are stored in PostgreSQL as JSON documents (the `jsonb` column type). Ea
 | Content hash | text | A hash of the as-received text. If it is unchanged on re-harvest, nothing else is recomputed. |
 | Status and timestamps | | Published, conflict or withdrawn; first harvested, last harvested, last changed. |
 
-- **Why keep the record as received.** When a mapping is corrected or extended, every affected record is re-mapped from the stored text. Without it, a mapping fix would need a full re-harvest, and records whose source has gone offline could never be improved.
+- **Why keep the record as received.** When a mapping is corrected or extended, or a conformance profile is added or changed, every affected record is re-mapped and re-checked from the stored text — the `reprocess` action on a harvest source, which fetches nothing. Without the stored text, such a fix would need a full re-harvest, and records whose source has gone offline could never be improved. Because the record's routing and status are worked out when it is harvested, a newly added profile reaches older records only through this re-derivation, not on its own.
 - **Authored records** use the same table without the source columns: the document written in the editor is the published document. Drafts are held separately until they are submitted.
 - **Search does not read the JSON directly.** A flat search row is derived from each published record on save: title, description, keywords, a geometry for the bounding box, date ranges and a full-text index. The JSON is the record; the search row is an index that can be rebuilt from it at any time.
 - **ISO and DCAT output** are stored the same way: derived from the published record on publish, never edited.
