@@ -32,6 +32,11 @@ What works today:
   profiles it declares. ISO 19139, ISO 19115-2, ISO 19115-3 and DDI-CDI XML are converted to CDIF
   by the CDIF converters and published when the result passes. Other formats are kept as
   received and reported. The harvester obeys each site's `robots.txt`.
+- **Reprocessing:** a record's routing — which profile it is checked against — is worked out when
+  it is harvested, so adding or changing a profile does not reach records already stored. One
+  action re-checks a source's stored records against the profiles installed now, from the text
+  already held, fetching nothing: it can re-route a record, publish one that could not be checked
+  before, or unpublish one a stricter profile now rejects.
 - **DCAT catalog feed:** published records as DCAT-AP 3 or GeoDCAT-AP 3, in Turtle, JSON-LD or
   RDF/XML, paged the way CKAN's DCAT harvester expects.
 - **Record addresses:** each published record answers as a web page, CDIF JSON-LD, DCAT JSON-LD or
