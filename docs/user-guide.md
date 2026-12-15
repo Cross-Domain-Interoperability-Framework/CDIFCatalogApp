@@ -316,20 +316,20 @@ If some files failed for a passing reason, such as the source being briefly unre
 
 ### Managing a source
 
-On the harvest page each source has three further buttons:
+On the harvest page each source has these further buttons:
 
 - **Edit** changes the source's name, its web address, how often it harvests, and its settings
   (the filters and limits that depend on the kind — a web folder or GitHub folder has the file
   endings to pick up and how many folders deep to go; a sitemap has the text an address must
   hold; a CSW or OAI-PMH source has the most records to take). The kind itself cannot change;
   make a new source for another kind.
+- **Reprocess** re-checks the source's stored records against the profiles the catalog looks for
+  now, without fetching anything. You need it after a profile is added or changed; see "For the
+  person who runs the catalog" below. It asks you to confirm, then says how many records it
+  re-checked and how many changed.
 - **Clear records** removes every record and run of the source but keeps the source, so you can
   harvest it again from scratch.
 - **Delete** removes the source and everything harvested from it.
-
-One more thing a source can do has no button yet: **reprocessing** it re-checks its stored records
-against the profiles the catalog looks for now, without fetching anything. You need it after a
-profile is added or changed; see "For the person who runs the catalog" below.
 
 A source's record counts are shown as small tags. The ones for records that did not publish
 (**invalid** and **conflict**) can be clicked to list those records, each with a one-line reason,
@@ -412,9 +412,9 @@ each of its stored records against the profiles installed now, using the text it
 without fetching anything. Reprocessing can move a record to a different profile, publish one that
 could not be checked before, or — because a new profile may be stricter — unpublish one that no
 longer passes, so it is something you ask for, not something that happens by itself. It skips
-records that have been withdrawn. It is an API call, `POST /api/harvest/sources/{source_id}/reprocess`
-(there is no button for it on the harvest page yet); it reports how many records it looked at, how
-many changed, and how many are now at each status.
+records that have been withdrawn. It is the **Reprocess** button on each source on the harvest
+page (`POST /api/harvest/sources/{source_id}/reprocess` through the API); it reports how many
+records it looked at, how many changed, and how many are now at each status.
 
 **Who is an administrator** is set with the `ADMIN_ORCIDS` setting: a list of ORCID iDs. A
 person on the list becomes an administrator the next time they sign in.
