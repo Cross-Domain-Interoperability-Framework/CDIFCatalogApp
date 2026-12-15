@@ -486,6 +486,71 @@ def test_a_job_with_no_progress_past_the_timeout_is_aborted(db):
     assert row["status"] == "aborted"
 
 
+def test_reprocess_rederives_a_record_whose_routing_went_stale(db):
+    # A record harvested before a profile existed keeps the routing it was given then. Simulate
+    # that by moving a published record to a stale profile and status by hand, then reprocess:
+    # it is re-derived from the text already stored and put right, with no second fetch.
+    source = new_source(db)
+    folder = Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL)})
+    harvest(db, source, folder)
+    folder.fetched.clear()
+    old = datetime.datetime(2020, 1, 1, tzinfo=datetime.timezone.utc)
+    db.execute(
+        "UPDATE records SET status = 'invalid', profile = 'cdifCore', published = NULL, "
+        "labels = '{}', changed_at = %s WHERE source_id = %s",
+        (old, source["id"]),
+    )
+    db.commit()
+    summary = run.reprocess_source(db, source)
+    assert summary == {"reprocessed": 1, "changed": 1, "by_status": {"published": 1}}
+    a = records(db, source)["a.json"]
+    assert a["status"] == "published" and a["profile"] == "CoreDiscovery"
+    assert a["published"] == json.loads(MINIMAL) and a["labels"] == ["public", "member-org-a"]
+    assert a["changed_at"] > old  # the published view changed, so its timestamp moved
+    assert folder.fetched == []  # nothing was fetched
+
+
+def test_reprocess_leaves_an_up_to_date_record_untouched(db):
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL)}))
+    before = records(db, source)["a.json"]["changed_at"]
+    summary = run.reprocess_source(db, source)
+    assert summary == {"reprocessed": 1, "changed": 0, "by_status": {"published": 1}}
+    assert records(db, source)["a.json"]["changed_at"] == before  # unchanged, so not bumped
+
+
+def test_reprocess_leaves_withdrawn_records_alone(db):
+    source = new_source(db)
+    folder = Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL), "b.json": ("30-Mar-2024 12:01", COMPLETE)})
+    harvest(db, source, folder)
+    del folder.files["b.json"]
+    harvest(db, source, folder)  # b.json is now withdrawn
+    assert records(db, source)["b.json"]["status"] == "withdrawn"
+    summary = run.reprocess_source(db, source)
+    assert summary["reprocessed"] == 1  # only a.json; the withdrawn record is skipped
+    assert records(db, source)["b.json"]["status"] == "withdrawn"  # not resurrected
+
+
+def test_the_api_reprocesses_a_source(db, as_admin):
+    source = new_source(db)
+    harvest(db, source, Folder({"a.json": ("30-Mar-2024 12:01", MINIMAL)}))
+    db.execute(
+        "UPDATE records SET status = 'invalid', profile = 'cdifCore', published = NULL WHERE source_id = %s",
+        (source["id"],),
+    )
+    db.commit()
+    with TestClient(app) as client:
+        sid = str(source["id"])
+        res = client.post(f"/api/harvest/sources/{sid}/reprocess")
+        assert res.status_code == 200
+        assert res.json() == {"reprocessed": 1, "changed": 1, "by_status": {"published": 1}}
+        assert client.post(f"/api/harvest/sources/{uuid4()}/reprocess").status_code == 404
+        # not while a run is in progress for the source
+        db.execute("INSERT INTO harvest_jobs (source_id, status) VALUES (%s, 'new')", (source["id"],))
+        db.commit()
+        assert client.post(f"/api/harvest/sources/{sid}/reprocess").status_code == 409
+
+
 @pytest.fixture
 def as_admin():
     # Sign-in itself is tested in test_auth.py; here an admin is simply assumed.

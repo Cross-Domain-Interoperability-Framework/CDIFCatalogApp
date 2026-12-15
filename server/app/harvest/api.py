@@ -239,6 +239,24 @@ def clear_source(source_id: UUID) -> dict:
     return {"records_removed": records, "jobs_removed": jobs}
 
 
+@router.post("/sources/{source_id}/reprocess")
+def reprocess_source(source_id: UUID) -> dict:
+    """Re-check a source's stored records against the profiles installed now, without fetching
+    anything. Use it after a profile is added or changed: a record keeps the routing it was given
+    when it was harvested until something re-derives it, and its content has not changed, so an
+    ordinary run skips it. Re-derivation can move a record to a different profile, publish one
+    that could not be checked before, or (a stricter profile) unpublish one, so it is an explicit
+    action, not automatic. Withdrawn records are left alone."""
+    with connect() as conn:
+        source = _source(conn, source_id)
+        open_job = conn.execute(
+            "SELECT id FROM harvest_jobs WHERE source_id = %s AND status IN ('new', 'running')", (source_id,)
+        ).fetchone()
+        if open_job:
+            raise HTTPException(409, f"This source has a run in progress: {open_job['id']}. Wait for it to finish.")
+        return run.reprocess_source(conn, source)
+
+
 @router.get("/jobs/{job_id}")
 def read_job(job_id: UUID) -> dict:
     with connect() as conn:

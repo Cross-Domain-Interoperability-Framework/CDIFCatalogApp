@@ -213,33 +213,15 @@ def _gather_failures(conn, job: dict) -> None:
     )
 
 
-def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = False) -> None:
-    job_id = obj["job_id"]
-    item = Item(obj["identifier"], obj["url"], obj["modified"])
-    try:
-        fetched = harvester.fetch(source, item, http)
-    except Exception as e:
-        _error(conn, job_id, obj["id"], "fetch", e)
-        _close(conn, obj, "errored")
-        return
-
-    known = conn.execute(
-        "SELECT * FROM records WHERE source_id = %s AND source_identifier = %s", (source["id"], item.identifier)
-    ).fetchone()
-    digest = store.content_hash(fetched.content)
-    # Unchanged content needs no second look, except on a retry, which exists to look again.
-    if known and known["content_hash"] == digest and known["status"] != "withdrawn" and not force:
-        conn.execute(
-            "UPDATE records SET last_harvested = now(), source_modified = %s WHERE id = %s",
-            (item.modified, known["id"]),
-        )
-        _close(conn, obj, "not modified", known["id"])
-        return
-
-    detected = detect(fetched.content, fetched.content_type, item.url)
+def _derive(detected, content: str, source: dict, overlay: dict, known):
+    """Turn a detected document into a stored record: which profile it is checked against, the
+    CDIF it maps to, what to publish, the validation report and the resulting status. No network
+    and no database: given the content and the record's current overlay, the answer depends only
+    on the installed profiles, so this is run both when a record is first harvested and when a
+    stored record is re-derived against a newer set of profiles. `known` is the record's current
+    row, or None for one never seen before."""
     # A CDIF record says which profiles it follows; that, not a setting, picks what it is checked against.
     profile = validate.profile_for(detected.conforms_to, source["config"].get("profile", DEFAULT_PROFILE))
-    overlay = known["overlay"] if known else {}
     cdif = published = report = None
     problem = None
     try:
@@ -249,7 +231,7 @@ def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = F
             # connected yet raises an ordinary HarvestError below and is kept for a retry;
             # malformed content keeps its own parse-error message the same way.)
             raise Unrecognised("unrecognized metadata content")
-        cdif = validate.listify_types(convert.to_cdif(detected, fetched.content))
+        cdif = validate.listify_types(convert.to_cdif(detected, content))
         # Honour the record's own declared conformance when it names a profile we hold; otherwise
         # (a converted record, or CDIF whose declaration we cannot resolve) work out which CDIF
         # profiles the content actually reaches and claim those.
@@ -292,6 +274,35 @@ def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = F
         # half-built (a NaN among it) reaches the database.
         status, problem = "invalid", e
         cdif = published = report = None
+    return profile, cdif, published, report, status, problem
+
+
+def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = False) -> None:
+    job_id = obj["job_id"]
+    item = Item(obj["identifier"], obj["url"], obj["modified"])
+    try:
+        fetched = harvester.fetch(source, item, http)
+    except Exception as e:
+        _error(conn, job_id, obj["id"], "fetch", e)
+        _close(conn, obj, "errored")
+        return
+
+    known = conn.execute(
+        "SELECT * FROM records WHERE source_id = %s AND source_identifier = %s", (source["id"], item.identifier)
+    ).fetchone()
+    digest = store.content_hash(fetched.content)
+    # Unchanged content needs no second look, except on a retry, which exists to look again.
+    if known and known["content_hash"] == digest and known["status"] != "withdrawn" and not force:
+        conn.execute(
+            "UPDATE records SET last_harvested = now(), source_modified = %s WHERE id = %s",
+            (item.modified, known["id"]),
+        )
+        _close(conn, obj, "not modified", known["id"])
+        return
+
+    detected = detect(fetched.content, fetched.content_type, item.url)
+    overlay = known["overlay"] if known else {}
+    profile, cdif, published, report, status, problem = _derive(detected, fetched.content, source, overlay, known)
 
     labels = access.record_labels(status, source["organisation"])
     values = (
@@ -378,3 +389,60 @@ def stats(conn, job_id) -> dict:
     ):
         counts[row["outcome"]] = row["n"]
     return counts
+
+
+# ---- reprocessing stored records against the current profiles ---------------------------------
+# A record's routing (which profile it is checked against) and its status are worked out when it
+# is harvested, against the profiles installed then. Add a profile later and the records already
+# stored keep their old answer: nothing re-fetches them, because their content has not changed.
+# Reprocessing re-derives a record from the text already stored in `received`, with no network
+# fetch, so a newly installed profile can take effect on records harvested before it existed.
+
+
+def _rederive(conn, source: dict, row: dict) -> tuple[str, bool]:
+    """Re-derive one stored record from its received text and write it back, but only where the
+    result changed, so changed_at (and the sitemap) move only for records that really changed.
+    `source_identifier` stands in for the fetch address when detecting (its only use there is the
+    Turtle file-extension tie-break). Returns the record's status now and whether it changed."""
+    detected = detect(row["received"], None, row["source_identifier"])
+    overlay = row["overlay"] or {}
+    profile, cdif, published, report, status, _problem = _derive(detected, row["received"], source, overlay, row)
+    unchanged = (
+        status == row["status"] and profile == row["profile"] and detected.format == row["received_format"]
+        and cdif == row["source_cdif"] and published == row["published"] and report == row["validation"]
+    )
+    if unchanged:
+        return status, False
+    labels = access.record_labels(status, row["organisation"], row["creator"])
+    conn.execute(
+        "UPDATE records SET received_format = %s, source_cdif = %s, published = %s, validation = %s, "
+        "status = %s, labels = %s, profile = %s, changed_at = now() WHERE id = %s",
+        (detected.format, Jsonb(cdif), Jsonb(published), Jsonb(report), status, labels, profile, row["id"]),
+    )
+    return status, True
+
+
+def reprocess_source(conn, source: dict) -> dict:
+    """Re-derive every current record of a source against the installed profiles, fetching
+    nothing. Withdrawn records are left as they are (re-deriving one would resurrect it). Work is
+    committed record by record, as a run is, so a long reprocess can be watched and a single
+    unreadable record cannot abort the rest. Returns how many records were looked at, how many
+    changed, and the count now at each status."""
+    source = {**source, "config": harvesters()[source["type"]].validate_config(source["config"] or {})}
+    rows = conn.execute(
+        "SELECT * FROM records WHERE source_id = %s AND status <> 'withdrawn' ORDER BY source_identifier",
+        (source["id"],),
+    ).fetchall()
+    reprocessed = changed = 0
+    by_status: dict = {}
+    for row in rows:
+        try:
+            status, did_change = _rederive(conn, source, row)
+            conn.commit()
+        except Exception:
+            conn.rollback()  # a record that cannot be re-derived at all is left exactly as it was
+            continue
+        reprocessed += 1
+        changed += did_change
+        by_status[status] = by_status.get(status, 0) + 1
+    return {"reprocessed": reprocessed, "changed": changed, "by_status": by_status}
