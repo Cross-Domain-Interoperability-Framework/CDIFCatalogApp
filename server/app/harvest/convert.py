@@ -23,11 +23,11 @@ def _cdif(content: str) -> dict:
 CONVERTERS = {"cdif-jsonld": _cdif, **converters.CONNECTED}
 
 
-def to_cdif(detected: Detected, content: str) -> dict:
+def to_cdif(detected: Detected, content: str, url: str | None = None) -> dict:
     convert = CONVERTERS.get(detected.format)
     if convert is not None:
         try:
-            record = convert(content)
+            record = convert(content, url) if detected.format in converters.NEEDS_SOURCE else convert(content)
         except HarvestError:
             raise
         except Exception as e:  # the converters are scripts written for well-formed input

@@ -226,8 +226,8 @@ def test_a_record_that_cannot_be_stored_is_kept_as_invalid_and_does_not_crash_th
 
     real = convert.to_cdif
 
-    def maybe_nan(detected, content):
-        record = real(detected, content)
+    def maybe_nan(detected, content, url=None):
+        record = real(detected, content, url)
         if "BADREC" in content:  # a converter can produce a NaN for a missing numeric bound
             return {**record, "schema:variableMeasured": [{"schema:name": "v", "schema:minValue": float("nan")}]}
         return record
@@ -549,6 +549,70 @@ def test_the_api_reprocesses_a_source(db, as_admin):
         db.execute("INSERT INTO harvest_jobs (source_id, status) VALUES (%s, 'new')", (source["id"],))
         db.commit()
         assert client.post(f"/api/harvest/sources/{sid}/reprocess").status_code == 409
+
+
+SOCRATA = "https://data.test"
+
+
+def socrata_view(vid, name="Example dataset"):
+    return {
+        "id": vid, "viewType": "tabular", "name": name, "description": "A test dataset.",
+        "createdAt": 1555435581, "rowsUpdatedAt": 1700000000,
+        "columns": [{"fieldName": "x", "name": "X", "dataTypeName": "number"}], "metadata": {},
+    }
+
+
+class Portal:
+    """A pretend Socrata portal: its Discovery API listing and its views."""
+
+    def __init__(self, views, stories=0):
+        self.views = dict(views)  # id -> view dict
+        self.stories = stories  # how many non-dataset entries the catalog also lists
+        self.fetched = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/robots.txt":
+            return httpx.Response(404)
+        if path == "/api/catalog/v1":
+            results = [
+                {"resource": {"id": vid, "type": "dataset", "updatedAt": "2026-01-01T00:00:00.000Z"}}
+                for vid in self.views
+            ]
+            results += [{"resource": {"id": f"story-{i}", "type": "story"}} for i in range(self.stories)]
+            return httpx.Response(200, json={"results": results, "resultSetSize": len(results)})
+        if path.startswith("/api/views/") and path.endswith(".json"):
+            vid = path[len("/api/views/"):-len(".json")]
+            if vid not in self.views:
+                return httpx.Response(404)
+            self.fetched.append(vid)
+            return httpx.Response(200, json=self.views[vid])
+        return httpx.Response(404)
+
+
+def test_socrata_harvests_datasets_skips_stories_and_supplies_the_host(db):
+    source = new_source(db, url=SOCRATA, type="socrata")
+    portal = Portal({"aaaa-0001": socrata_view("aaaa-0001")}, stories=2)
+    job = harvest(db, source, portal)
+    assert job["status"] == "finished"
+    assert portal.fetched == ["aaaa-0001"]  # only the dataset's view was fetched, not the stories
+    rows = db.execute("SELECT * FROM records WHERE source_id = %s", (source["id"],)).fetchall()
+    assert len(rows) == 1  # one dataset became one record; the two stories were left out
+    r = rows[0]
+    assert r["source_identifier"] == f"{SOCRATA}/api/views/aaaa-0001.json"
+    assert r["received_format"] == "socrata" and r["source_cdif"] is not None
+    # the portal host, which the view does not carry, reached the converter via the record's URL
+    assert r["source_cdif"]["@id"] == f"{SOCRATA}/d/aaaa-0001"
+
+
+def test_socrata_takes_at_most_the_configured_limit(db):
+    source = new_source(db, url=SOCRATA, type="socrata")
+    db.execute("UPDATE harvest_sources SET config = %s::jsonb WHERE id = %s", (json.dumps({"limit": 1}), source["id"]))
+    db.commit()
+    portal = Portal({"aaaa-0001": socrata_view("aaaa-0001"), "bbbb-0002": socrata_view("bbbb-0002")})
+    harvest(db, source, portal)
+    n = db.execute("SELECT count(*) AS n FROM records WHERE source_id = %s", (source["id"],)).fetchone()["n"]
+    assert n == 1  # capped at the limit; only one of the two datasets was taken
 
 
 @pytest.fixture

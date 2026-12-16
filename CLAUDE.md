@@ -14,7 +14,7 @@ This file covers only the commands and the traps.
 
 An early prototype. Built: the `CoreDiscovery` submission form (draft saving, ORCID/ROR pickers,
 DOI pre-fill, server validation with a report, submit, plain-language wording); harvesting from
-web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues and DCAT catalogues, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
+web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues and Socrata open-data portals, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
 label-based access; and sign-in with ORCID, with an admin-only harvest API; and drafts owned by
 the signed-in user; a landing page, a search page (ranked word search, facets over source,
 publisher, profile, keyword and kind, a date-range filter and a map to search by area), a sitemap
@@ -239,6 +239,18 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   answers: a `data` link or a `collections` list is read page by page; otherwise `child` links
   are followed. A collection in a catalogue file is fetched twice, once to find out that it is
   one and once to harvest it.
+- **The Socrata harvester lists with the Discovery API and fetches each dataset's view.** Give a
+  portal's address (`https://data.cdc.gov`); the host is taken from it. `gather` pages
+  `{portal}/api/catalog/v1` by `offset`/`limit`, keeps only entries whose `resource.type` is
+  `dataset` (stories and other assets are left out), and makes each a record at
+  `{portal}/api/views/{id}.json`. It always walks the whole portal (no `since`); a dataset's
+  `updatedAt` is its modified date, so unchanged ones are not fetched again, and one no longer
+  listed is withdrawn — unless the walk was cut short by `limit` (`complete` false), when nothing
+  is withdrawn. **A Socrata view does not name its portal, so the converter needs the host
+  separately.** It is the one converter given the record's own address: `convert.to_cdif` passes
+  the URL to the formats in `converters.NEEDS_SOURCE` (today just `socrata`) and the content
+  alone to the rest; harvest passes `item.url`, reprocess passes the stored
+  `source_identifier`, and `converters.socrata` takes the host from it.
 - **Uploaded files are a source of type `upload` with no address.** `POST /api/harvest/uploads`
   keeps the files in the `uploads` table and queues a run; `upload.UploadHarvester` reads them
   from the database with a connection of its own, the one harvester that does not use the HTTP

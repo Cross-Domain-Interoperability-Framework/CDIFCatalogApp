@@ -46,7 +46,7 @@ What works today:
   setting, and only admins can use the harvest API.
 
 What does not exist yet: harvesters for anything but web
-folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues and DCAT catalogues, converters for SDMX and the formats with none (see `docs/design.md`), search, CSW, OGC API Records, a sitemap of the catalog's own records, and any
+folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues and Socrata open-data portals, converters for SDMX and the formats with none (see `docs/design.md`), search, CSW, OGC API Records, a sitemap of the catalog's own records, and any
 review step after submission. A submitted record is not published: only harvested records appear
 in the feed. See [Intended scope](#intended-scope).
 
@@ -243,7 +243,7 @@ With the application running, FastAPI's own interactive page for these is at htt
 
 ## Intended scope
 
-- **Harvest** metadata from sitemaps, CSW, OAI-PMH, web-accessible folders, GitHub repository folders, CKAN, STAC and DCAT sources, and from file upload.
+- **Harvest** metadata from sitemaps, CSW, OAI-PMH, web-accessible folders, GitHub repository folders, CKAN, STAC, DCAT and Socrata sources, and from file upload.
 - **Map** each source format directly to CDIF JSON-LD.
 - **Validate** every record with the CDIF JSON Schema and SHACL rules from metadataBuildingBlocks.
 - **Store** records in PostgreSQL. Edits to harvested records are kept as an overlay so a re-harvest does not erase them.

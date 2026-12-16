@@ -321,6 +321,7 @@ const CONFIG_FIELDS = {
     { key: 'prefix', label: 'Metadata format', kind: 'text', placeholder: 'oai_dc or datacite' },
     { key: 'set', label: 'Only this set', kind: 'text' },
   ],
+  socrata: [{ key: 'limit', label: 'Most records to take', kind: 'number' }],
 };
 
 // A config object (as the server holds it) as editable string values, and back again, leaving out
