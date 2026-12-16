@@ -39,8 +39,10 @@ What works today:
   before, or unpublish one a stricter profile now rejects.
 - **DCAT catalog feed:** published records as DCAT-AP 3 or GeoDCAT-AP 3, in Turtle, JSON-LD or
   RDF/XML, paged the way CKAN's DCAT harvester expects.
-- **Record addresses:** each published record answers as a web page, CDIF JSON-LD, DCAT JSON-LD or
-  DCAT Turtle, chosen by the request's `Accept` header.
+- **Record addresses:** each published record answers as a web page, CDIF JSON-LD, or DCAT-AP 3 in
+  JSON-LD or Turtle, chosen by the request's `Accept` header or a `?format=` parameter. A record
+  with a geographic extent also offers GeoDCAT-AP 3 (`?format=geodcat-jsonld` / `geodcat-ttl`, or an
+  `Accept` profile of `http://data.europa.eu/930/`).
 
 - **Sign-in with ORCID:** the catalog stores no passwords. Admins are named by ORCID iD in a
   setting, and only admins can use the harvest API.
@@ -230,7 +232,7 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `POST /api/harvest/jobs/{id}/abort` | Stop a run. |
 | `POST /api/harvest/jobs/{id}/retry` | Queue a run that looks again at only the records that failed in this one. |
 | `GET /catalog.{ttl,jsonld,xml}` | The DCAT catalog feed. Parameters: `page`, `modified_since`, `profiles` (`dcat_ap` or `geodcat_ap`). |
-| `GET /records/{id}` | A published record, in the format the `Accept` header asks for, or `?format=` one of `html`, `cdif`, `dcat-jsonld`, `dcat-ttl`. |
+| `GET /records/{id}` | A published record, in the format the `Accept` header asks for, or `?format=` one of `html`, `cdif`, `dcat-jsonld`, `dcat-ttl`. A record with a geographic extent also offers `geodcat-jsonld` and `geodcat-ttl` (GeoDCAT-AP 3). |
 | `GET /sitemap.xml`, `GET /sitemap/{page}.xml` | The sitemap of our own records: an index pointing to child sitemaps (50,000 records each), which list every published record's address and its last-modified date, so a harvester fetches only what changed. |
 
 Settings read from the environment: `ORCID_BASE`, `ORCID_CLIENT_ID`, `ORCID_CLIENT_SECRET` and
