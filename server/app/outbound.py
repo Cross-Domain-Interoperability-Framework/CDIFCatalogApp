@@ -24,10 +24,20 @@ PER_PAGE = 100
 RECORD_FORMATS = {
     "html": ("text/html", "Web page"),
     "cdif": ("application/ld+json", "CDIF (JSON-LD)"),
-    "dcat-jsonld": ('application/ld+json; profile="http://www.w3.org/ns/dcat#"', "DCAT (JSON-LD)"),
-    "dcat-ttl": ("text/turtle", "DCAT (Turtle)"),
+    "dcat-jsonld": ('application/ld+json; profile="http://www.w3.org/ns/dcat#"', "DCAT-AP (JSON-LD)"),
+    "dcat-ttl": ("text/turtle", "DCAT-AP (Turtle)"),
+    "geodcat-jsonld": ('application/ld+json; profile="http://data.europa.eu/930/"', "GeoDCAT-AP (JSON-LD)"),
+    "geodcat-ttl": ("text/turtle", "GeoDCAT-AP (Turtle)"),
 }
 DCAT_PROFILE_PARAMETER = "http://www.w3.org/ns/dcat#"
+GEODCAT_PROFILE_PARAMETER = str(dcat.GEODCAT)
+# Which DCAT profile and serialisation each DCAT format key means.
+DCAT_OUTPUTS = {
+    "dcat-jsonld": ("dcat_ap", "jsonld"),
+    "dcat-ttl": ("dcat_ap", "ttl"),
+    "geodcat-jsonld": ("geodcat_ap", "jsonld"),
+    "geodcat-ttl": ("geodcat_ap", "ttl"),
+}
 
 
 def public_url(request: Request) -> str:
@@ -275,14 +285,23 @@ def choose_format(accept: str | None) -> str | None:
         if media in ("text/html", "application/xhtml+xml", "*/*", "text/*"):
             return "html"
         if media in ("application/ld+json", "application/json", "application/*"):
+            if params.get("profile") == GEODCAT_PROFILE_PARAMETER:
+                return "geodcat-jsonld"
             return "dcat-jsonld" if params.get("profile") == DCAT_PROFILE_PARAMETER else "cdif"
         if media == "text/turtle":
             return "dcat-ttl"
     return None
 
 
-def _alternates(address: str) -> list[tuple[str, str, str]]:
-    return [(f"{address}?format={key}", media, label) for key, (media, label) in RECORD_FORMATS.items()]
+def _alternates(cdif: dict, address: str) -> list[tuple[str, str, str]]:
+    # GeoDCAT-AP adds nothing for a record with no geography, so it is only offered when it would
+    # differ from plain DCAT-AP.
+    geo = dcat.has_geography(cdif)
+    return [
+        (f"{address}?format={key}", media, label)
+        for key, (media, label) in RECORD_FORMATS.items()
+        if geo or not key.startswith("geodcat-")
+    ]
 
 
 @router.get("/records/{record_id}")
@@ -299,7 +318,6 @@ def record(
     if chosen is None:
         offered = ", ".join(media for media, _ in RECORD_FORMATS.values())
         raise HTTPException(406, f"This record is offered as: {offered}.")
-    profile = _profile(profiles)
 
     with store.connect() as conn:
         row = store.visible_record(conn, user, record_id)
@@ -308,9 +326,7 @@ def record(
 
     address = f"{public_url(request)}/records/{record_id}"
     cdif = row["published"]
-    if profile == "geodcat_ap" and not dcat.has_geography(cdif):
-        profile = "dcat_ap"  # nothing geographic to add, so the plain profile is the honest one
-    alternates = _alternates(address)
+    alternates = _alternates(cdif, address)
     headers = {
         "Vary": "Accept",
         "Link": ", ".join(f'<{href}>; rel="alternate"; type="{media.split(";")[0]}"' for href, media, _ in alternates),
@@ -321,7 +337,12 @@ def record(
     if chosen == "cdif":
         body = json.dumps(cdif, ensure_ascii=False, indent=2)
         return Response(body, media_type="application/ld+json", headers=headers)
-    fmt = "jsonld" if chosen == "dcat-jsonld" else "ttl"
+    # The format key sets the profile; an explicit ?profiles= still overrides it.
+    profile, fmt = DCAT_OUTPUTS[chosen]
+    if profiles:
+        profile = _profile(profiles)
+    if profile == "geodcat_ap" and not dcat.has_geography(cdif):
+        profile = "dcat_ap"  # nothing geographic to add, so the plain profile is the honest one
     graph = dcat.record_graph(cdif, address, row["changed_at"], profile)
     return Response(dcat.serialize(graph, fmt), media_type=RECORD_FORMATS[chosen][0], headers=headers)
 

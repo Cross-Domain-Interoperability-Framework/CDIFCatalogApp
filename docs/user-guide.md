@@ -124,11 +124,14 @@ summary page. To get the record in another form, add one of these to the end of 
 | Add this | You get |
 |---|---|
 | `?format=cdif` | The CDIF record, as JSON-LD. This is the record the catalog stores. |
-| `?format=dcat-jsonld` | The same record as DCAT, in JSON-LD. |
-| `?format=dcat-ttl` | The same record as DCAT, in Turtle. |
+| `?format=dcat-jsonld` | The same record as DCAT-AP, in JSON-LD. |
+| `?format=dcat-ttl` | The same record as DCAT-AP, in Turtle. |
+| `?format=geodcat-jsonld` | The same record as GeoDCAT-AP, in JSON-LD (offered when the record has a geographic extent). |
+| `?format=geodcat-ttl` | The same record as GeoDCAT-AP, in Turtle (offered when the record has a geographic extent). |
 | `?format=html` | The summary page. |
 
-Software can ask for the form it wants with an `Accept` header instead.
+Software can ask for the form it wants with an `Accept` header instead. The summary page lists the
+forms a record is offered in at its foot, so GeoDCAT-AP shows there only for records that have an area.
 
 **To see which profiles a record claims**, open it with `?format=cdif` and find `schema:subjectOf`,
 then `dcterms:conformsTo` inside it. That list is the record's claims.

@@ -111,6 +111,7 @@ def test_bad_parameters_are_refused_not_ignored(catalog):
     ("application/ld+json", "cdif"),
     ("application/json", "cdif"),
     ('application/ld+json; profile="http://www.w3.org/ns/dcat#"', "dcat-jsonld"),
+    ('application/ld+json; profile="http://data.europa.eu/930/"', "geodcat-jsonld"),
     ("text/turtle", "dcat-ttl"),
     ("text/turtle;q=0.5, application/ld+json", "cdif"),
     ("application/ld+json;q=0.2, text/turtle;q=0.9", "dcat-ttl"),
@@ -146,6 +147,30 @@ def test_a_record_address_answers_in_each_format(catalog):
     assert len(Graph().parse(data=asked.text, format="turtle")) == len(graph)
     assert catalog.get(address, headers={"accept": "image/png"}).status_code == 406
     assert catalog.get(address + "?format=pdf").status_code == 422
+
+
+def test_geodcat_ap_is_offered_as_a_format_for_records_with_geography(catalog):
+    geo = catalog.add(COMPLETE)   # has a bounding box and a provider
+    flat = catalog.add(MINIMAL)   # no geography
+    geo_addr, flat_addr = f"/records/{geo}", f"/records/{flat}"
+    distributor = dcat.GEODCAT.distributor
+
+    # a geographic record advertises GeoDCAT-AP in its page and Link header; a flat one does not
+    geo_page = catalog.get(geo_addr, headers={"accept": "text/html"})
+    assert f'href="{BASE}{geo_addr}?format=geodcat-ttl"' in geo_page.text
+    assert f"{BASE}{geo_addr}?format=geodcat-ttl" in geo_page.headers["link"]
+    flat_page = catalog.get(flat_addr, headers={"accept": "text/html"})
+    assert "geodcat-" not in flat_page.text and "geodcat-" not in flat_page.headers["link"]
+
+    # the GeoDCAT-AP output carries the geodcat-only term that plain DCAT-AP leaves out
+    geodcat = Graph().parse(data=catalog.get(geo_addr + "?format=geodcat-ttl").text, format="turtle")
+    plain = Graph().parse(data=catalog.get(geo_addr + "?format=dcat-ttl").text, format="turtle")
+    assert list(geodcat.objects(None, distributor)) and not list(plain.objects(None, distributor))
+
+    # the Accept header negotiates it too
+    negotiated = catalog.get(geo_addr, headers={"accept": 'application/ld+json; profile="http://data.europa.eu/930/"'})
+    assert negotiated.status_code == 200
+    assert list(Graph().parse(data=negotiated.text, format="json-ld").objects(None, distributor))
 
 
 def test_the_page_embeds_the_record_and_escapes_what_it_shows(catalog):

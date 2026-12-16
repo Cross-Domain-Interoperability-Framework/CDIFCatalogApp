@@ -126,6 +126,16 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   after a refresh.
 - **The SEMIC shapes do no inference.** A value's class must be stated outright
   (`dcat:Resource`, `foaf:Agent`, `rdfs:Resource` on an access address) or the shape rejects it.
+  This is why DCAT output is the hand-written `dcat.py` + `cdif-to-dcat.tsv`, not the converters'
+  `DCAT/cdif_to_dcat.py`: that converter emits generic DCAT 3, which fails the pinned DCAT-AP and
+  GeoDCAT-AP shapes 8-34 times per record (the harvest side still uses the converters' reverse
+  `dcat_to_cdif.py`).
+- **A record address offers GeoDCAT-AP only when the record has a geographic extent**
+  (`outbound._alternates` filters the `geodcat-*` formats by `dcat.has_geography`), because
+  GeoDCAT-AP adds nothing to a flat record. A DCAT `?format=` key sets the profile via
+  `outbound.DCAT_OUTPUTS` (`dcat-*` -> `dcat_ap`, `geodcat-*` -> `geodcat_ap`); an explicit
+  `?profiles=` still overrides it, and a `geodcat_ap` request for a record with no geography is
+  demoted to `dcat_ap`. The feed takes its profile from `?profiles=` as before.
 - **rdflib's `DCAT` namespace predates DCAT 3** and warns on `dcat:version`. Build such terms as
   a `URIRef`.
 - **Turtle output is not stable text.** Blank nodes come out in a different order each time;
