@@ -37,6 +37,7 @@ FORMATS = {
     "stac": ("STAC JSON", "STAC/stac_to_cdif.py"),
     "datacite-json": ("DataCite JSON", None),
     "ckan-json": ("CKAN package JSON", None),
+    "socrata": ("Socrata view JSON", "Socrata/socrata_to_cdif.py"),
     "json-other": ("JSON of an unrecognised kind", None),
     "json-invalid": ("text that starts like JSON but is not valid JSON", None),
     "iso19139": ("ISO 19139 XML", "ISO19115/iso_to_cdif.py"),
@@ -216,6 +217,8 @@ def _plain_json(top: dict) -> Detected:
         return found("umm-c")
     if {"@type", "_id"} <= set(top) and "@context" not in top:  # an NIAID Data Ecosystem API record
         return found("niaid-json")
+    if top.get("id") and "viewType" in top:  # a Socrata portal's native view metadata (its is_view)
+        return found("socrata")
     # A Collection that leaves out its version is still a STAC Collection when it has the rest of
     # what STAC requires of one; "license" is what an OGC API collection does not carry.
     if "stac_version" in top or (top.get("type") == "Collection" and {"id", "extent", "links", "license"} <= set(top)):

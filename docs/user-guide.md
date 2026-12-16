@@ -199,7 +199,7 @@ If there is no "Sign in with ORCID" link, sign-in has not been set up on that co
 Harvesting is how most records get into the catalog. You point the catalog at a source, and it
 fetches each metadata file, turns it into CDIF and checks it.
 
-Today the catalog harvests six kinds of source. You must be signed in as an administrator.
+Today the catalog harvests these kinds of source. You must be signed in as an administrator.
 
 - A **web folder** is a web address that lists metadata files as links.
 - A **GitHub folder** is a folder in a GitHub repository. Give the address of the folder as it
@@ -242,6 +242,11 @@ Today the catalog harvests six kinds of source. You must be signed in as an admi
   catalog takes each dataset in it as one record, with its downloads, publisher and contact,
   and follows the pages to the end. A dataset that has no web address of its own, only a short
   identifier, is given the catalogue's address followed by that identifier.
+- A **Socrata open-data portal** is a government or civic data portal running Socrata software,
+  such as `https://data.cdc.gov` and many United States state and city portals. Give the
+  portal's web address. The catalog lists the portal's datasets through its own interface and
+  takes each as one record, with the columns it describes; stories and other non-dataset assets
+  are left out. The same 5,000-record `limit` applies.
 
 **The quick way** is the harvest page: sign in, then choose "Harvest records" on the catalog's
 first page. Give the source a name and the web address of the source, choose its kind, and

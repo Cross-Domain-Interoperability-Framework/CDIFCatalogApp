@@ -213,13 +213,14 @@ def _gather_failures(conn, job: dict) -> None:
     )
 
 
-def _derive(detected, content: str, source: dict, overlay: dict, known):
+def _derive(detected, content: str, source: dict, overlay: dict, known, url: str | None = None):
     """Turn a detected document into a stored record: which profile it is checked against, the
     CDIF it maps to, what to publish, the validation report and the resulting status. No network
     and no database: given the content and the record's current overlay, the answer depends only
     on the installed profiles, so this is run both when a record is first harvested and when a
     stored record is re-derived against a newer set of profiles. `known` is the record's current
-    row, or None for one never seen before."""
+    row, or None for one never seen before. `url` is the record's own address, passed to the few
+    converters whose content does not carry it (Socrata)."""
     # A CDIF record says which profiles it follows; that, not a setting, picks what it is checked against.
     profile = validate.profile_for(detected.conforms_to, source["config"].get("profile", DEFAULT_PROFILE))
     cdif = published = report = None
@@ -231,7 +232,7 @@ def _derive(detected, content: str, source: dict, overlay: dict, known):
             # connected yet raises an ordinary HarvestError below and is kept for a retry;
             # malformed content keeps its own parse-error message the same way.)
             raise Unrecognised("unrecognized metadata content")
-        cdif = validate.listify_types(convert.to_cdif(detected, content))
+        cdif = validate.listify_types(convert.to_cdif(detected, content, url))
         # Honour the record's own declared conformance when it names a profile we hold; otherwise
         # (a converted record, or CDIF whose declaration we cannot resolve) work out which CDIF
         # profiles the content actually reaches and claim those.
@@ -302,7 +303,8 @@ def _harvest_one(conn, harvester, source: dict, obj: dict, http, force: bool = F
 
     detected = detect(fetched.content, fetched.content_type, item.url)
     overlay = known["overlay"] if known else {}
-    profile, cdif, published, report, status, problem = _derive(detected, fetched.content, source, overlay, known)
+    profile, cdif, published, report, status, problem = _derive(
+        detected, fetched.content, source, overlay, known, item.url)
 
     labels = access.record_labels(status, source["organisation"])
     values = (
@@ -406,7 +408,8 @@ def _rederive(conn, source: dict, row: dict) -> tuple[str, bool]:
     Turtle file-extension tie-break). Returns the record's status now and whether it changed."""
     detected = detect(row["received"], None, row["source_identifier"])
     overlay = row["overlay"] or {}
-    profile, cdif, published, report, status, _problem = _derive(detected, row["received"], source, overlay, row)
+    profile, cdif, published, report, status, _problem = _derive(
+        detected, row["received"], source, overlay, row, row["source_identifier"])
     unchanged = (
         status == row["status"] and profile == row["profile"] and detected.format == row["received_format"]
         and cdif == row["source_cdif"] and published == row["published"] and report == row["validation"]

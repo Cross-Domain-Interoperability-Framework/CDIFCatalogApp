@@ -21,6 +21,7 @@ import sys
 import tempfile
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -227,6 +228,13 @@ def stac(content: str) -> dict:
     return _record(_script("STAC/stac_to_cdif.py").convert_stac_to_cdif(json.loads(content), detect=False))
 
 
+def socrata(content: str, url: str | None) -> dict:
+    """One Socrata view. The view does not name its portal, so the host is taken from the
+    address the view was fetched from (the record's own URL) and handed to the converter."""
+    host = urlsplit(url or "").netloc
+    return _record(_script("Socrata/socrata_to_cdif.py").convert_socrata_to_cdif(json.loads(content), host, detect=False))
+
+
 def _dcat(content: str, form: str) -> dict:
     """One DCAT dataset. The converter's rules match prefixed names (`dcterms:title`), so the
     document is read as a graph and written again in the converter's own prefixes first. A
@@ -285,4 +293,9 @@ CONNECTED = {
     "dcat-jsonld": dcat_jsonld,
     "dcat-rdfxml": dcat_rdfxml,
     "dcat-turtle": dcat_turtle,
+    "socrata": socrata,
 }
+
+# Converters that need the record's own address as well as its content, because the content does
+# not carry it. `convert.to_cdif` passes the URL to these and the content alone to the rest.
+NEEDS_SOURCE = {"socrata"}
