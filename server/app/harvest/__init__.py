@@ -64,6 +64,7 @@ def harvesters() -> dict:
     from app.harvest.csw import CswHarvester
     from app.harvest.dcat import DcatHarvester
     from app.harvest.github import GithubHarvester
+    from app.harvest.niaid import NiaidHarvester
     from app.harvest.oai import OaiHarvester
     from app.harvest.sitemap import SitemapHarvester
     from app.harvest.socrata import SocrataHarvester
@@ -71,4 +72,4 @@ def harvesters() -> dict:
     from app.harvest.upload import UploadHarvester
     from app.harvest.waf import WafHarvester
 
-    return {h.type: h for h in (WafHarvester(), SitemapHarvester(), CswHarvester(), OaiHarvester(), StacHarvester(), UploadHarvester(), DcatHarvester(), GithubHarvester(), SocrataHarvester())}
+    return {h.type: h for h in (WafHarvester(), SitemapHarvester(), CswHarvester(), OaiHarvester(), StacHarvester(), UploadHarvester(), DcatHarvester(), GithubHarvester(), SocrataHarvester(), NiaidHarvester())}

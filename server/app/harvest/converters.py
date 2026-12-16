@@ -235,6 +235,16 @@ def socrata(content: str, url: str | None) -> dict:
     return _record(_script("Socrata/socrata_to_cdif.py").convert_socrata_to_cdif(json.loads(content), host, detect=False))
 
 
+def niaid(content: str) -> dict:
+    """One record (a BioThings hit) from the NIAID Data Discovery Portal API. `convert_record`
+    runs the converters' own conformance detection when their validation submodule is importable,
+    which fetches SHACL from GitHub; the catalog does that step itself for every converter alike
+    (convert.claim), so it is turned off here, as `detect=False` does for the other converters."""
+    module = _script("NIAID/harvest_niaid_to_cdif.py")
+    module._HAVE_DETECT = False
+    return _record(module.convert_record(json.loads(content)))
+
+
 def _dcat(content: str, form: str) -> dict:
     """One DCAT dataset. The converter's rules match prefixed names (`dcterms:title`), so the
     document is read as a graph and written again in the converter's own prefixes first. A
@@ -294,6 +304,7 @@ CONNECTED = {
     "dcat-rdfxml": dcat_rdfxml,
     "dcat-turtle": dcat_turtle,
     "socrata": socrata,
+    "niaid-json": niaid,
 }
 
 # Converters that need the record's own address as well as its content, because the content does
