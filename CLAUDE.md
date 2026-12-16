@@ -287,8 +287,9 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   use. Reprocessing writes a record back only where the result changed (so `changed_at`, and the
   sitemap, move only for records that really changed), leaves withdrawn records alone (re-deriving
   one would resurrect it), and — being a re-check against stricter rules — can unpublish a record
-  a newer profile now rejects, so it is an explicit admin action, not automatic. It is API-only;
-  no button is wired into the harvest page yet.
+  a newer profile now rejects, so it is an explicit admin action, not automatic. The harvest page
+  has a **Reprocess** button per source (`web/src/pages.jsx`), behind a confirm, that calls this
+  endpoint and shows how many records it re-checked and how many changed.
 - **Git Bash rewrites `/srv/...` arguments into Windows paths.** Prefix a `docker compose exec`
   that passes a container path with `MSYS_NO_PATHCONV=1`.
 - **`web/vite.config.js` is baked into the web image**, not mounted. A proxy change needs the

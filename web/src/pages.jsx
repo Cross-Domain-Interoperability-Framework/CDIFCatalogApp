@@ -544,9 +544,10 @@ function Source({ id, onRemoved }) {
   const [source, setSource] = useState(null);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [confirm, setConfirm] = useState(null);  // { label, body, run }
+  const [confirm, setConfirm] = useState(null);  // { label, body, run, color }
   const [browse, setBrowse] = useState(null);  // a status whose records to list
   const [viewId, setViewId] = useState(null);  // a record to look at in full
+  const [notice, setNotice] = useState(null);  // a one-off result message, e.g. from reprocessing
   const load = () => api('GET', `/api/harvest/sources/${id}`).then(setSource).catch((e) => setError(e.message));
   useEffect(() => { load(); }, [id]);
   if (!source) return error ? <Alert severity="error">{error}</Alert> : null;
@@ -564,6 +565,17 @@ function Source({ id, onRemoved }) {
     label: 'Delete source',
     body: 'Delete this source and everything harvested from it? This cannot be undone.',
     run: () => api('DELETE', `/api/harvest/sources/${id}`).then(() => onRemoved && onRemoved()),
+  });
+  const reprocess = () => setConfirm({
+    label: 'Reprocess',
+    color: 'warning',
+    body: 'Re-check this source’s stored records against the profiles installed now, without fetching anything. '
+      + 'Use this after a profile is added or changed. It can move a record to a different profile, publish one '
+      + 'that could not be checked before, or unpublish one a stricter profile now rejects. Withdrawn records are left alone.',
+    run: () => api('POST', `/api/harvest/sources/${id}/reprocess`).then((r) => {
+      setNotice(`Re-checked ${r.reprocessed} ${r.reprocessed === 1 ? 'record' : 'records'}; ${r.changed} changed.`);
+      load();
+    }),
   });
   const addFiles = (e) => {
     const picked = e.target.files;
@@ -613,12 +625,21 @@ function Source({ id, onRemoved }) {
           )}
           <Button variant="text" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
           {Object.keys(source.records).length > 0 && (
+            <Button
+              variant="text" disabled={busy} onClick={reprocess}
+              title="Re-check this source's stored records against the profiles installed now, without fetching anything"
+            >
+              Reprocess
+            </Button>
+          )}
+          {Object.keys(source.records).length > 0 && (
             <Button variant="text" color="warning" disabled={busy} onClick={clearRecords}>Clear records</Button>
           )}
           <Button variant="text" color="error" disabled={busy} onClick={remove}>Delete</Button>
         </Stack>
       </Stack>
       {error && <Alert severity="error" sx={{ mt: 1 }} onClose={() => setError(null)}>{error}</Alert>}
+      {notice && <Alert severity="success" sx={{ mt: 1 }} onClose={() => setNotice(null)}>{notice}</Alert>}
       {latest && <Run key={latest.id} jobId={latest.id} onDone={load} />}
       {editing && <EditSource source={source} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
       {browse && <SourceRecords sourceId={id} status={browse} onClose={() => setBrowse(null)} onView={setViewId} />}
@@ -630,7 +651,7 @@ function Source({ id, onRemoved }) {
           <DialogActions>
             <Button onClick={() => setConfirm(null)}>Cancel</Button>
             <Button
-              color="error" variant="contained"
+              color={confirm.color || 'error'} variant="contained"
               onClick={() => { confirm.run().catch((e) => setError(e.message)); setConfirm(null); }}
             >
               {confirm.label}
