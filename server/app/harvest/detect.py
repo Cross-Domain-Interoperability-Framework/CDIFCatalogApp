@@ -36,7 +36,7 @@ FORMATS = {
     "dcat-us-json": ("DCAT-US data.json", None),
     "stac": ("STAC JSON", "STAC/stac_to_cdif.py"),
     "datacite-json": ("DataCite JSON", None),
-    "ckan-json": ("CKAN package JSON", None),
+    "ckan-json": ("CKAN package JSON", "CKAN/ckan_to_cdif.py"),
     "socrata": ("Socrata view JSON", "Socrata/socrata_to_cdif.py"),
     "json-other": ("JSON of an unrecognised kind", None),
     "json-invalid": ("text that starts like JSON but is not valid JSON", None),

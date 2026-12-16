@@ -327,6 +327,10 @@ const CONFIG_FIELDS = {
     { key: 'source', label: 'Only this repository', kind: 'text', placeholder: 'Zenodo' },
     { key: 'limit', label: 'Most records to take', kind: 'number' },
   ],
+  sdmx: [
+    { key: 'agency', label: 'Only this agency', kind: 'text', placeholder: 'all' },
+    { key: 'limit', label: 'Most records to take', kind: 'number' },
+  ],
 };
 
 // A config object (as the server holds it) as editable string values, and back again, leaving out

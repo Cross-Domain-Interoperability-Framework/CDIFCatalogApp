@@ -207,18 +207,18 @@ def test_a_file_that_is_not_json_is_kept_as_received_and_reported(db):
     assert records(db, source)["broken.json"]["received"] == "{not json"
 
 
-SDMX = '<mes:Structure xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message"/>'
 CONVERTERS = Path(__file__).parents[1] / "converters"
+CKAN = json.dumps({"name": "x", "resources": [], "owner_org": "y"})  # a CKAN package: a converter exists, not connected
 
 
 def test_a_format_whose_converter_is_not_connected_is_recognised_kept_and_reported(db):
     source = new_source(db)
-    job = harvest(db, source, Folder({"record.xml": ("30-Mar-2024 12:01", SDMX), "a.json": ("30-Mar-2024 12:01", MINIMAL)}))
+    job = harvest(db, source, Folder({"p.json": ("30-Mar-2024 12:01", CKAN), "a.json": ("30-Mar-2024 12:01", MINIMAL)}))
     assert job["stats"]["added"] == 1 and job["stats"]["errored"] == 1
     message = job["errors"][0]["message"]
-    assert "SDMX-ML structure message" in message and "SDMX/sdmx_to_cdif.py" in message
-    kept = records(db, source)["record.xml"]
-    assert kept["received"] == SDMX and kept["received_format"] == "sdmx-ml" and kept["status"] == "invalid"
+    assert "CKAN package JSON" in message and "CKAN/ckan_to_cdif.py" in message
+    kept = records(db, source)["p.json"]
+    assert kept["received"] == CKAN and kept["received_format"] == "ckan-json" and kept["status"] == "invalid"
 
 
 def test_a_record_that_cannot_be_stored_is_kept_as_invalid_and_does_not_crash_the_run(db, monkeypatch):
@@ -675,6 +675,75 @@ def test_niaid_takes_at_most_the_configured_limit(db):
     harvest(db, source, portal)
     n = db.execute("SELECT count(*) AS n FROM records WHERE source_id = %s", (source["id"],)).fetchone()["n"]
     assert n == 1  # capped at the limit; only one of the two records was taken
+
+
+SDMX = "https://sdmx.test/api/v1/"
+SDMX_MES = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message"
+SDMX_STR = "http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure"
+
+
+def sdmx_example():
+    """A real single-dataflow structure message from the converters' examples. It contains one
+    str:Dataflow, so it serves both as a listing (one dataflow) and as a per-dataflow fetch."""
+    for f in sorted((CONVERTERS / "SDMX" / "examples").glob("*.xml")):
+        return f.read_text(encoding="utf-8")
+    raise AssertionError("server/converters SDMX examples are missing; run `git submodule update --init`")
+
+
+def sdmx_listing(*flows):
+    """A minimal structure message listing dataflow stubs (agency, id, version)."""
+    items = "".join(f'<str:Dataflow agencyID="{a}" id="{i}" version="{v}"/>' for a, i, v in flows)
+    return (f'<mes:Structure xmlns:mes="{SDMX_MES}" xmlns:str="{SDMX_STR}">'
+            f'<mes:Structures><str:Dataflows>{items}</str:Dataflows></mes:Structures></mes:Structure>')
+
+
+class Sdmx:
+    """A pretend SDMX-REST structure API: a dataflow listing and per-dataflow structure messages."""
+
+    def __init__(self, listing, flow):
+        self.listing = listing  # the dataflow-list message
+        self.flow = flow  # the per-dataflow structure message to return for any dataflow fetch
+        self.fetched = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/robots.txt":
+            return httpx.Response(404)
+        xml = {"content-type": "application/xml"}
+        if path.endswith("/dataflow/all/all/latest"):
+            return httpx.Response(200, text=self.listing, headers=xml)
+        if "/dataflow/" in path:
+            self.fetched.append(path)
+            return httpx.Response(200, text=self.flow, headers=xml)
+        return httpx.Response(404)
+
+
+def test_sdmx_lists_dataflows_and_fetches_each_with_its_structure(db):
+    source = new_source(db, url=SDMX, type="sdmx")
+    example = sdmx_example()
+    # the example is itself a one-dataflow message, so it serves as both the listing and the fetch
+    portal = Sdmx(listing=example, flow=example)
+    job = harvest(db, source, portal)
+    assert job["status"] == "finished"
+    assert len(portal.fetched) == 1  # the one dataflow was fetched with references
+    rows = db.execute("SELECT * FROM records WHERE source_id = %s", (source["id"],)).fetchall()
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["received_format"] == "sdmx-ml" and r["source_cdif"] is not None
+    assert r["source_identifier"].startswith(SDMX + "dataflow/")  # the dataflow's REST URL
+    # the endpoint, which the message does not carry, reached the converter via the record's URL
+    assert r["source_cdif"]["@id"].startswith(SDMX + "dataflow/")
+
+
+def test_sdmx_takes_at_most_the_configured_limit(db):
+    source = new_source(db, url=SDMX, type="sdmx")
+    db.execute("UPDATE harvest_sources SET config = %s::jsonb WHERE id = %s", (json.dumps({"limit": 1}), source["id"]))
+    db.commit()
+    listing = sdmx_listing(("BE2", "DF_ONE", "1.0"), ("BE2", "DF_TWO", "1.0"))
+    portal = Sdmx(listing=listing, flow=sdmx_example())
+    harvest(db, source, portal)
+    n = db.execute("SELECT count(*) AS n FROM records WHERE source_id = %s", (source["id"],)).fetchone()["n"]
+    assert n == 1  # capped at the limit; only one of the two dataflows was taken
 
 
 @pytest.fixture
