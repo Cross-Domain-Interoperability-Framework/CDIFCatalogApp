@@ -615,6 +615,68 @@ def test_socrata_takes_at_most_the_configured_limit(db):
     assert n == 1  # capped at the limit; only one of the two datasets was taken
 
 
+NIAID = "https://api.niaid.test/v1"
+
+
+def niaid_hit(rid):
+    """A real portal record from the converters' examples, given the live API's schema.org
+    @context and the test's _id, so it detects and converts as a live API record would."""
+    for f in sorted((CONVERTERS / "NIAID" / "niaidExamples").glob("*.json")):
+        record = json.loads(f.read_text(encoding="utf-8"))
+        if isinstance(record, dict) and record.get("@type") == "Dataset":
+            return {"@context": "http://schema.org/", **record, "_id": rid, "date": "2024-01-01"}
+    raise AssertionError("server/converters NIAID examples are missing; run `git submodule update --init`")
+
+
+class Niaid:
+    """A pretend NIAID Data Discovery Portal API: a scrolled listing and fetch-by-_id."""
+
+    def __init__(self, hits):
+        self.hits = {h["_id"]: h for h in hits}
+        self.fetched = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        if request.url.path != "/v1/query":
+            return httpx.Response(404)
+        params = request.url.params
+        if "scroll_id" in params:
+            return httpx.Response(200, json={"hits": []})  # end of the scroll
+        q = params.get("q", "")
+        if q.startswith('_id:'):
+            rid = q[len('_id:'):].strip('"')
+            self.fetched.append(rid)
+            hit = self.hits.get(rid)
+            return httpx.Response(200, json={"hits": [hit] if hit else [], "total": 1 if hit else 0})
+        lite = [{"_id": r, "date": "2024-01-01"} for r in self.hits]  # the light listing
+        return httpx.Response(200, json={"hits": lite, "_scroll_id": "s1", "total": len(lite)})
+
+
+def test_niaid_lists_by_scroll_and_fetches_each_record_by_id(db):
+    source = new_source(db, url=NIAID, type="niaid")
+    portal = Niaid([niaid_hit("abc1"), niaid_hit("def2")])
+    job = harvest(db, source, portal)
+    assert job["status"] == "finished"
+    assert sorted(portal.fetched) == ["abc1", "def2"]  # each record fetched by its _id
+    rows = {r["source_identifier"]: r for r in
+            db.execute("SELECT * FROM records WHERE source_id = %s", (source["id"],)).fetchall()}
+    assert set(rows) == {"abc1", "def2"}
+    r = rows["abc1"]
+    assert r["received_format"] == "niaid-json" and r["source_cdif"] is not None
+    assert "schema:Dataset" in r["source_cdif"]["@type"]
+
+
+def test_niaid_takes_at_most_the_configured_limit(db):
+    source = new_source(db, url=NIAID, type="niaid")
+    db.execute("UPDATE harvest_sources SET config = %s::jsonb WHERE id = %s", (json.dumps({"limit": 1}), source["id"]))
+    db.commit()
+    portal = Niaid([niaid_hit("abc1"), niaid_hit("def2")])
+    harvest(db, source, portal)
+    n = db.execute("SELECT count(*) AS n FROM records WHERE source_id = %s", (source["id"],)).fetchone()["n"]
+    assert n == 1  # capped at the limit; only one of the two records was taken
+
+
 @pytest.fixture
 def as_admin():
     # Sign-in itself is tested in test_auth.py; here an admin is simply assumed.

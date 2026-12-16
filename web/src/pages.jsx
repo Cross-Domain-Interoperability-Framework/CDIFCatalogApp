@@ -322,6 +322,11 @@ const CONFIG_FIELDS = {
     { key: 'set', label: 'Only this set', kind: 'text' },
   ],
   socrata: [{ key: 'limit', label: 'Most records to take', kind: 'number' }],
+  niaid: [
+    { key: 'query', label: 'Search query', kind: 'text', placeholder: 'healthCondition.name:"influenza"' },
+    { key: 'source', label: 'Only this repository', kind: 'text', placeholder: 'Zenodo' },
+    { key: 'limit', label: 'Most records to take', kind: 'number' },
+  ],
 };
 
 // A config object (as the server holds it) as editable string values, and back again, leaving out

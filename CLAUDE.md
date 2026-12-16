@@ -14,7 +14,7 @@ This file covers only the commands and the traps.
 
 An early prototype. Built: the `CoreDiscovery` submission form (draft saving, ORCID/ROR pickers,
 DOI pre-fill, server validation with a report, submit, plain-language wording); harvesting from
-web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues and Socrata open-data portals, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
+web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues, Socrata open-data portals and the NIAID Data Discovery Portal, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
 label-based access; and sign-in with ORCID, with an admin-only harvest API; and drafts owned by
 the signed-in user; a landing page, a search page (ranked word search, facets over source,
 publisher, profile, keyword and kind, a date-range filter and a map to search by area), a sitemap
@@ -251,6 +251,22 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   the URL to the formats in `converters.NEEDS_SOURCE` (today just `socrata`) and the content
   alone to the rest; harvest passes `item.url`, reprocess passes the stored
   `source_identifier`, and `converters.socrata` takes the host from it.
+- **The NIAID harvester lists with a BioThings scroll and fetches each record by `_id`.** Give
+  the source's address as the API base (`https://api.data.niaid.nih.gov/v1`). `gather` scrolls
+  `/query` (asking `fields=_id,date,...` to keep the listing light) and makes each a record at
+  `/query?q=_id:"{id}"`; `fetch` asks that query and hands on the one hit whose `_id` matches
+  (the API has no GET-by-id endpoint). It always walks the whole result set (no `since`), filtered
+  by the optional `query`/`source` config, so completeness follows the same `limit` rule as the
+  others. **A live NIAID record is schema.org JSON-LD carrying the index's `_id`**, so it is
+  recognised in `detect._json`'s JSON-LD branch (before plain schema.org) by that `_id`; the older
+  `_plain_json` rule only catches the context-less example files. **`convert_record` runs the
+  converters' own conformance detection, which fetches SHACL from GitHub**, whenever their
+  `validation` submodule is importable; `converters.niaid` sets `module._HAVE_DETECT = False` so
+  the catalog claims conformance itself (`convert.claim`), as `detect=False` does for the other
+  converters. `cdifNIAID` is an installed profile (core + niaid). Not every portal record meets
+  the pinned core/discovery SHACL (Project Tycho records, say, are kept `invalid`); well-formed
+  ones (`NIAID/niaidExamples/`) publish, and a `reprocess` republishes the rest once the pinned
+  profiles or the converter move.
 - **Uploaded files are a source of type `upload` with no address.** `POST /api/harvest/uploads`
   keeps the files in the `uploads` table and queues a run; `upload.UploadHarvester` reads them
   from the database with a connection of its own, the one harvester that does not use the HTTP

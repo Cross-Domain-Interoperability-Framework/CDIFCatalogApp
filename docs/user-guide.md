@@ -247,6 +247,13 @@ Today the catalog harvests these kinds of source. You must be signed in as an ad
   portal's web address. The catalog lists the portal's datasets through its own interface and
   takes each as one record, with the columns it describes; stories and other non-dataset assets
   are left out. The same 5,000-record `limit` applies.
+- The **NIAID Data Discovery Portal** aggregates several million dataset records from dozens of
+  repositories. Give the address of its API, `https://api.data.niaid.nih.gov/v1`. The portal is
+  large, so you will usually narrow it: a search query (for example
+  `healthCondition.name:"influenza"`) and a single repository name (for example `Zenodo`) are
+  optional settings, and the `limit` (1,000 by default) caps how many records a run takes. Some
+  of the portal's records do not yet meet the catalog's rules and are kept without being
+  published, the same as any other record that falls short.
 
 **The quick way** is the harvest page: sign in, then choose "Harvest records" on the catalog's
 first page. Give the source a name and the web address of the source, choose its kind, and

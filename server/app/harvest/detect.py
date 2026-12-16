@@ -200,6 +200,10 @@ def _json(text: str) -> Detected:
         "www.w3.org/ns/dcat" in context and "schema.org" not in context and types & dcat_kinds
     ):
         return found("dcat-jsonld")
+    # A NIAID Data Discovery Portal record is schema.org JSON-LD carrying the BioThings index's
+    # own _id; it has to be asked before plain schema.org, which it otherwise looks like.
+    if "_id" in top and "schema.org" in context and any(t.split(":")[-1].split("/")[-1] == "Dataset" for t in types):
+        return found("niaid-json")
     if "schema.org" in context and any(t.split(":")[-1].split("/")[-1] == "Dataset" for t in types):
         return found("schemaorg-jsonld")
     return Detected("jsonld-other", "json-ld", declared, detail=", ".join(sorted(types))[:120])
