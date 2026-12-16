@@ -2,7 +2,7 @@
 @prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix sh:     <http://www.w3.org/ns/shacl#> .
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
-@prefix cdi:    <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/> .
+@prefix cdi:    <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/> .
 @prefix cdif:   <https://w3id.org/cdif/> .
 @prefix cdifd:  <https://cdif.org/validation/0.1/shacl#> .
 
@@ -46,7 +46,7 @@ cdifd:cdifVariableDescriptorComponentShape
 # ------------------------------------------------------------
 # cdi:IdentifierComponent / cdi:DimensionComponent
 #
-# The JSON Schema makes cdif:isDefinedByVariable a
+# The JSON Schema makes cdif:isDefinedByRepresentedVariable a
 # required property on these two component subclasses (it is
 # optional on the others). These shapes mirror that.
 # ------------------------------------------------------------
@@ -56,10 +56,10 @@ cdifd:cdifIdentifierComponentShape
     sh:targetClass cdi:IdentifierComponent ;
 
     sh:property [
-        sh:path cdif:isDefinedByVariable ;
+        sh:path cdif:isDefinedByRepresentedVariable ;
         sh:minCount 1 ;
         sh:severity sh:Violation ;
-        sh:message "A cdi:IdentifierComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+        sh:message "A cdi:IdentifierComponent must carry cdif:isDefinedByRepresentedVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
     ] ;
     .
 
@@ -68,10 +68,10 @@ cdifd:cdifDimensionComponentShape
     sh:targetClass cdi:DimensionComponent ;
 
     sh:property [
-        sh:path cdif:isDefinedByVariable ;
+        sh:path cdif:isDefinedByRepresentedVariable ;
         sh:minCount 1 ;
         sh:severity sh:Violation ;
-        sh:message "A cdi:DimensionComponent must carry cdif:isDefinedByVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
+        sh:message "A cdi:DimensionComponent must carry cdif:isDefinedByRepresentedVariable (the RepresentedVariable or InstanceVariable it is a role of)." ;
     ] ;
     .
 
@@ -113,7 +113,7 @@ cdifd:cdifQualifiesTargetShape
     .
 
 # ------------------------------------------------------------
-# cdif:role on a variable vs the type of the component that names it (review F5)
+# cdif:role on a variable vs the type of the component that names it
 #
 # A variable's cdif:role and the type of a component that references it state the
 # same fact twice. Within a structure the component type governs (see the
@@ -124,18 +124,15 @@ cdifd:cdifQualifiesTargetShape
 # ReferenceVariable = VariableValueComponent. A variable with no cdif:role is not
 # checked: the property is optional.
 #
-# The variable is reached two ways: cdif:isDefinedByVariable naming it directly, or
+# The variable is reached two ways: cdif:isDefinedByRepresentedVariable naming it directly, or
 # naming a RepresentedVariable that the role-carrying InstanceVariable defers to
 # (cdif:isDefinedByRepresentedVariable). A VariableDescriptorComponent names a
 # cdi:DescriptorVariable through cdif:isDefinedByDescriptorVariable, and that class
-# declares no cdif:role; isDefinedByVariable is disallowed on that component, so
+# declares no cdif:role; isDefinedByRepresentedVariable is disallowed on that component, so
 # the Descriptor row fires only on a record the JSON Schema already rejects. It is
 # kept so the mapping here stays complete. A Warning, because the schema cannot express
 # the agreement and the role is advisory. The severity sits on the node shape:
 # inside an sh:sparql constraint it is not a SHACL term and is ignored.
-# Measured 2026-12-01: 5126 component/role pairs in the converters corpus, 0
-# disagreements; mBB, geochem, XAS-CDIF and the release clones carry no role on a
-# variable that a component names.
 # ------------------------------------------------------------
 cdifd:componentRoleAgreementShape
     a sh:NodeShape ;
@@ -149,20 +146,20 @@ cdifd:componentRoleAgreementShape
                 # No VALUES: SHACL forbids it in a SPARQL constraint (pyshacl then fails
                 # the whole validation, not just this shape).
                 $this a ?ct .
-                BIND ( IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/IdentifierComponent>, "UnitIdentifier",
-                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/MeasureComponent>, "Measure",
-                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/AttributeComponent>, "Attribute",
-                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/DimensionComponent>, "Dimension",
-                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableDescriptorComponent>, "Descriptor",
-                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/VariableValueComponent>, "ReferenceVariable",
+                BIND ( IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/IdentifierComponent>, "UnitIdentifier",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/MeasureComponent>, "Measure",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/AttributeComponent>, "Attribute",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/DimensionComponent>, "Dimension",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/VariableDescriptorComponent>, "Descriptor",
+                       IF(?ct = <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/VariableValueComponent>, "ReferenceVariable",
                        "")))))) AS ?expected )
                 FILTER ( ?expected != "" )
-                BIND ( REPLACE(STR(?ct), "^http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/", "cdi:") AS ?ctype )
+                BIND ( REPLACE(STR(?ct), "^http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/", "cdi:") AS ?ctype )
                 {
-                    $this <https://w3id.org/cdif/isDefinedByVariable> ?value .
+                    $this <https://w3id.org/cdif/isDefinedByRepresentedVariable> ?value .
                     ?value <https://w3id.org/cdif/role> ?role .
                 } UNION {
-                    $this <https://w3id.org/cdif/isDefinedByVariable> ?rv .
+                    $this <https://w3id.org/cdif/isDefinedByRepresentedVariable> ?rv .
                     ?value <https://w3id.org/cdif/isDefinedByRepresentedVariable> ?rv ;
                            <https://w3id.org/cdif/role> ?role .
                 }

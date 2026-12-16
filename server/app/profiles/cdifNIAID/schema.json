@@ -10,7 +10,7 @@
       "properties": {
         "schema": {
           "const": "http://schema.org/",
-          "description": "Must be http://schema.org/ (http, not https). https://schema.org/ is a different IRI: under it schema:Dataset expands to a term no CDIF shape targets, and this const rejects it. Many generators emit an https schema.org context, so check it first when a record fails here (review G11)."
+          "description": "Must be http://schema.org/ (http, not https). https://schema.org/ is a different IRI: under it schema:Dataset expands to a term no CDIF shape targets, and this const rejects it. Many generators emit an https schema.org context, so check it first when a record fails here."
         },
         "dcterms": {
           "const": "http://purl.org/dc/terms/"
@@ -49,7 +49,7 @@
           "const": "http://www.opengis.net/ont/sf#"
         },
         "cdi": {
-          "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+          "const": "http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/"
         },
         "cdif": {
           "const": "https://w3id.org/cdif/"
@@ -205,6 +205,7 @@
     "schema:url": {
       "type": "string",
       "format": "uri",
+      "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
       "description": "Web Location of a page describing the dataset (landing page), typically providing links or instructions to get the actual resource content; analogous to dcat:accessURL. If a direct link is available to get the data, put in distribution/contentUrl"
     },
     "schema:distribution": {
@@ -239,7 +240,8 @@
               },
               "schema:contentUrl": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
               },
               "schema:encodingFormat": {
                 "type": "array",
@@ -261,7 +263,7 @@
               },
               "schema:width": {
                 "type": "object",
-                "description": "Pixel width of this distribution when it is a single raster file, as a QuantitativeValue. schema:width has schema:MediaObject in its domain. A QuantitativeValue rather than a bare number because the same property carries physical dimensions elsewhere, so the unit has to be stated. (schema:contentSize above is a plain string for historical reasons; that inconsistency is left alone rather than widened.)",
+                "description": "Pixel width of this distribution when it is a single raster file, as a QuantitativeValue. schema:width has schema:MediaObject in its domain. A QuantitativeValue rather than a bare number because the same property carries physical dimensions elsewhere, so the unit has to be stated.",
                 "properties": {
                   "@type": {
                     "type": "array",
@@ -283,12 +285,13 @@
                   }
                 },
                 "required": [
+                  "@type",
                   "schema:value"
                 ]
               },
               "schema:height": {
                 "type": "object",
-                "description": "Pixel height of this distribution when it is a single raster file, as a QuantitativeValue. schema:height has schema:MediaObject in its domain. A QuantitativeValue rather than a bare number because the same property carries physical dimensions elsewhere, so the unit has to be stated. (schema:contentSize above is a plain string for historical reasons; that inconsistency is left alone rather than widened.)",
+                "description": "Pixel height of this distribution when it is a single raster file, as a QuantitativeValue. schema:height has schema:MediaObject in its domain. A QuantitativeValue rather than a bare number because the same property carries physical dimensions elsewhere, so the unit has to be stated.",
                 "properties": {
                   "@type": {
                     "type": "array",
@@ -310,6 +313,7 @@
                   }
                 },
                 "required": [
+                  "@type",
                   "schema:value"
                 ]
               },
@@ -328,7 +332,8 @@
                     "minItems": 1
                   },
                   "spdx:algorithm": {
-                    "type": "string"
+                    "$ref": "#/$defs/cdifConceptOrTermOrString",
+                    "description": "The algorithm that produced the checksum, e.g. SHA256. One value: a string, an @id reference, a schema:DefinedTerm or an inline skos:Concept."
                   },
                   "spdx:checksumValue": {
                     "type": "string",
@@ -395,11 +400,6 @@
                   "required": [
                     "schema:contentUrl"
                   ]
-                },
-                "else": {
-                  "required": [
-                    "schema:hasPart"
-                  ]
                 }
               }
             ]
@@ -420,15 +420,12 @@
                 "minItems": 1
               },
               "schema:serviceType": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "$ref": "#/$defs/DefinedTerm"
-                  }
-                ],
-                "description": "specify the kind of service. Ideally this should be a resolvable identifier. Currently there is no widely adopted registry for serviceType identifiers, in large part because services might be defined at different levels of granularity, and classifications might focus on function, data formats, thematic content, security, or other aspects of the service definition. For interoperability, there must be an external arrangement between data providers and consumers on the strings that will be used to specify service types."
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/cdifConceptOrTermOrString"
+                },
+                "description": "specify the kind of service. An array; each item is a string, an @id reference, a schema:DefinedTerm or an inline skos:Concept. Ideally this should be a resolvable identifier. Currently there is no widely adopted registry for serviceType identifiers, in large part because services might be defined at different levels of granularity, and classifications might focus on function, data formats, thematic content, security, or other aspects of the service definition. For interoperability, there must be an external arrangement between data providers and consumers on the strings that will be used to specify service types."
               },
               "schema:termsOfService": {
                 "description": "Description of access privileges required to use the API, e.g. registration, licensing, payments. Note that access constraints applying to all distributions of the resource should be specified in the access constraints for the resource description as a whole.",
@@ -558,6 +555,7 @@
                         }
                       },
                       "required": [
+                        "@type",
                         "schema:urlTemplate"
                       ]
                     },
@@ -599,7 +597,10 @@
                             "$ref": "#/$defs/ObjectReference"
                           }
                         }
-                      }
+                      },
+                      "required": [
+                        "@type"
+                      ]
                     },
                     "schema:object": {
                       "type": "object",
@@ -618,7 +619,10 @@
                         "schema:description": {
                           "type": "string"
                         }
-                      }
+                      },
+                      "required": [
+                        "@type"
+                      ]
                     },
                     "schema:query-input": {
                       "type": "array",
@@ -657,6 +661,7 @@
                           }
                         },
                         "required": [
+                          "@type",
                           "schema:valueName",
                           "schema:description"
                         ]
@@ -684,9 +689,9 @@
     },
     "schema:relatedLink": {
       "type": "array",
-      "description": "Links to related resources. schema:linkRelationship says how the target relates to this resource. Defined by schemaorgProperties/linkRole since 2026-09-23; it was inline here, which is why schemaorgProperties/instrument could not reuse it and defined the same property as a labeled link instead.",
+      "description": "Links to related resources. schema:linkRelationship says how the target relates to this resource. Defined by schemaorgProperties/linkRole.",
       "items": {
-        "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile (where it lived until 2026-09-23) so that more than one consumer can reuse it. While it was inline in cdifCore, schemaorgProperties/instrument could not reach it and defined schema:relatedLink as a labeled link instead -- the same property carrying two different shapes depending on which node held it.",
+        "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile so that more than one consumer can reuse it.",
         "type": "object",
         "properties": {
           "@type": {
@@ -708,7 +713,7 @@
           },
           "schema:target": {
             "type": "object",
-            "description": "The entry point being linked to. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
+            "description": "The entry point being linked to. It gives a schema:url, a schema:name, or both: a target that is known only by a description, such as a cited work with no web address, carries the name alone. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
             "properties": {
               "@type": {
                 "default": [
@@ -724,20 +729,36 @@
                 "minItems": 1
               },
               "schema:name": {
-                "type": "string"
+                "type": "string",
+                "minLength": 1
               },
               "schema:url": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
               },
               "schema:encodingFormat": {
-                "type": "string",
-                "description": "registered MIME types are expected"
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "registered MIME types are expected; an array of strings"
               }
             },
             "required": [
-              "@type",
-              "schema:url"
+              "@type"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "schema:url"
+                ]
+              },
+              {
+                "required": [
+                  "schema:name"
+                ]
+              }
             ]
           }
         },
@@ -767,7 +788,7 @@
       }
     },
     "schema:keywords": {
-      "$ref": "#/$defs/termsOrText",
+      "$ref": "#/$defs/terms",
       "description": "NIAID's annotations on keyword terms, such as the dataset's EDAM topic categories."
     },
     "schema:creator": {
@@ -960,7 +981,7 @@
                       "minItems": 1
                     },
                     "schema:identifier": {
-                      "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization (review IG-1.1-grantIdentifier).",
+                      "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization.",
                       "anyOf": [
                         {
                           "$ref": "#/$defs/Identifier"
@@ -993,6 +1014,9 @@
                       ]
                     }
                   },
+                  "required": [
+                    "@type"
+                  ],
                   "anyOf": [
                     {
                       "required": [
@@ -1098,7 +1122,7 @@
                         "minItems": 1
                       },
                       "schema:identifier": {
-                        "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization (review IG-1.1-grantIdentifier).",
+                        "description": "identifier for a particular grant: a PropertyValue, or a plain string (a URI or a grant number), as on Dataset, Person and Organization.",
                         "anyOf": [
                           {
                             "$ref": "#/$defs/Identifier"
@@ -1131,6 +1155,9 @@
                         ]
                       }
                     },
+                    "required": [
+                      "@type"
+                    ],
                     "anyOf": [
                       {
                         "required": [
@@ -1275,7 +1302,7 @@
     },
     "schema:subjectOf": {
       "type": "object",
-      "description": "A catalog record, the metadata about a CDIF description. It is typed schema:Dataset and marked as a catalog record by the IRI reference {\"@id\": \"dcat:CatalogRecord\"} in schema:additionalType. dcat:CatalogRecord is never an @type, on this node or any other (review G1). See https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
+      "description": "A catalog record, the metadata about a CDIF description. It is typed schema:Dataset and marked as a catalog record by the IRI reference {\"@id\": \"dcat:CatalogRecord\"} in schema:additionalType. dcat:CatalogRecord is never an @type, on this node or any other. See https://github.com/Cross-Domain-Interoperability-Framework/Discovery/issues/13 for discussion on how to make assertion about the sample registration and metadata distinct from statements about the physical object",
       "properties": {
         "@type": {
           "type": "array",
@@ -1321,7 +1348,7 @@
         },
         "schema:description": {
           "type": "string",
-          "description": "Free-text description of the metadata record -- what it is and where it came from, not the resource it describes. Declared so the property the implementation guide documents is type-checked (review IG-1.1-crDescription)."
+          "description": "Free-text description of the metadata record -- what it is and where it came from, not the resource it describes. Declared so the property the implementation guide documents is type-checked."
         },
         "schema:about": {
           "$ref": "#/$defs/ObjectReference",
@@ -1381,6 +1408,10 @@
             },
             {
               "$ref": "#/$defs/Organization"
+            },
+            {
+              "$ref": "#/$defs/ObjectReference",
+              "description": "An object reference (an @id only) to a Person or Organization described elsewhere in the document."
             }
           ]
         },
@@ -1416,13 +1447,24 @@
             "schema:url": {
               "type": "string",
               "format": "uri",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
               "description": "locator to access a landing page for the collection or catalog"
             },
             "schema:identifier": {
-              "$ref": "#/$defs/Identifier",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Identifier"
+                }
+              ],
               "description": "identifier for the collection or catalog; use identifier_type to provide information on identifier scheme and context for identifier"
             }
-          }
+          },
+          "required": [
+            "@type"
+          ]
         }
       },
       "required": [
@@ -1565,11 +1607,163 @@
       "description": "Health conditions the dataset is about."
     },
     "schema:measurementTechnique": {
-      "$ref": "#/$defs/termsOrText",
+      "$ref": "#/$defs/terms",
       "description": "NIAID's annotations on the measurement techniques CDIF discovery describes."
     },
     "schema:variableMeasured": {
-      "$ref": "#/$defs/termsOrText",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "description": "An object carrying one of NIAID's term annotations, which must then be a NIAID defined term. Other objects are left to CDIF's own rules.",
+          "type": "object",
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "nde:isCurated"
+                ]
+              },
+              {
+                "required": [
+                  "nde:originalName"
+                ]
+              },
+              {
+                "required": [
+                  "nde:curatedBy"
+                ]
+              },
+              {
+                "required": [
+                  "cdifniaid:commonName"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "title": "NIAID defined term",
+            "description": "A schema:DefinedTerm with NIAID's annotations. The NIAID Data Discovery Portal annotates every term it attaches to a dataset (species, infectious agents, health conditions, measurement techniques, variables): whether a curator checked it, the text it was matched from, who or what curated it, and for a taxon its common name. Across the portal's records these properties appear on DefinedTerms and nowhere else, so this block is an extension of that type and requires it.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/$defs/term"
+              }
+            ],
+            "properties": {
+              "@type": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "contains": {
+                  "const": "schema:DefinedTerm"
+                },
+                "minItems": 1
+              },
+              "nde:isCurated": {
+                "description": "Whether a curator checked the term against its source text.",
+                "type": "boolean"
+              },
+              "nde:originalName": {
+                "description": "The text in the source record the term was matched from.",
+                "type": "string"
+              },
+              "nde:curatedBy": {
+                "$ref": "#/$defs/curator",
+                "description": "Who or what produced or checked the annotation, often software (PubTator, GPT-4o-mini, the Biothings API)."
+              },
+              "cdifniaid:commonName": {
+                "description": "The common name of a taxon, e.g. Human for Homo sapiens.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "@type"
+            ]
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "description": "An object carrying one of NIAID's term annotations, which must then be a NIAID defined term. Other objects are left to CDIF's own rules.",
+                "type": "object",
+                "if": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "nde:isCurated"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "nde:originalName"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "nde:curatedBy"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "cdifniaid:commonName"
+                      ]
+                    }
+                  ]
+                },
+                "then": {
+                  "title": "NIAID defined term",
+                  "description": "A schema:DefinedTerm with NIAID's annotations. The NIAID Data Discovery Portal annotates every term it attaches to a dataset (species, infectious agents, health conditions, measurement techniques, variables): whether a curator checked it, the text it was matched from, who or what curated it, and for a taxon its common name. Across the portal's records these properties appear on DefinedTerms and nowhere else, so this block is an extension of that type and requires it.",
+                  "type": "object",
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/term"
+                    }
+                  ],
+                  "properties": {
+                    "@type": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "contains": {
+                        "const": "schema:DefinedTerm"
+                      },
+                      "minItems": 1
+                    },
+                    "nde:isCurated": {
+                      "description": "Whether a curator checked the term against its source text.",
+                      "type": "boolean"
+                    },
+                    "nde:originalName": {
+                      "description": "The text in the source record the term was matched from.",
+                      "type": "string"
+                    },
+                    "nde:curatedBy": {
+                      "$ref": "#/$defs/curator",
+                      "description": "Who or what produced or checked the annotation, often software (PubTator, GPT-4o-mini, the Biothings API)."
+                    },
+                    "cdifniaid:commonName": {
+                      "description": "The common name of a taxon, e.g. Human for Homo sapiens.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "@type"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
       "description": "NIAID's annotations on the variables CDIF discovery describes."
     },
     "nde:nctid": {
@@ -1617,25 +1811,8 @@
       "description": "NIAID's journal and PubMed details on CDIF's citations."
     },
     "nde:curatedBy": {
-      "description": "Who curated the record, and from which version of their catalog.",
-      "type": "object",
-      "properties": {
-        "schema:name": {
-          "type": "string"
-        },
-        "schema:url": {
-          "type": "string"
-        },
-        "schema:dateModified": {
-          "type": "string"
-        },
-        "schema:archivedAt": {
-          "type": "string"
-        },
-        "nde:versionDate": {
-          "type": "string"
-        }
-      }
+      "$ref": "#/$defs/curator",
+      "description": "Who curated the record, and from which version of their catalog."
     },
     "nde:isBasisFor": {
       "anyOf": [
@@ -1868,7 +2045,7 @@
       "description": "Identifiers beyond the one CDIF's schema:identifier holds."
     },
     "cdifniaid:assayformat": {
-      "$ref": "#/$defs/texts",
+      "$ref": "#/$defs/terms",
       "description": "The assay format, as the portal gives it."
     },
     "cdifniaid:publication": {
@@ -1987,7 +2164,86 @@
               "description": "reference to a skos concept for the data type"
             },
             {
-              "$ref": "#/$defs/DefinedTerm"
+              "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
+              "type": "object",
+              "properties": {
+                "@type": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "contains": {
+                    "const": "schema:DefinedTerm"
+                  },
+                  "minItems": 1
+                },
+                "schema:name": {
+                  "type": "string",
+                  "description": "text label for the term that is useful to human user"
+                },
+                "schema:identifier": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/Identifier"
+                    }
+                  ]
+                },
+                "schema:inDefinedTermSet": {
+                  "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/ObjectReference"
+                    }
+                  ]
+                },
+                "schema:termCode": {
+                  "type": "string",
+                  "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+                },
+                "schema:about": {
+                  "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/ObjectReference"
+                    }
+                  ]
+                }
+              },
+              "allOf": [
+                {
+                  "required": [
+                    "@type"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "schema:name"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "schema:identifier"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "schema:termCode"
+                      ]
+                    }
+                  ]
+                }
+              ]
             },
             {
               "$ref": "#/$defs/Concept"
@@ -2011,90 +2267,8 @@
       ],
       "additionalProperties": false
     },
-    "DefinedTerm": {
-      "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
-      "type": "object",
-      "properties": {
-        "@type": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "contains": {
-            "const": "schema:DefinedTerm"
-          },
-          "minItems": 1
-        },
-        "schema:name": {
-          "type": "string",
-          "description": "text label for the term that is useful to human user"
-        },
-        "schema:identifier": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/Identifier"
-            }
-          ]
-        },
-        "schema:inDefinedTermSet": {
-          "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ObjectReference"
-            }
-          ]
-        },
-        "schema:termCode": {
-          "type": "string",
-          "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
-        },
-        "schema:about": {
-          "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "$ref": "#/$defs/ObjectReference"
-            }
-          ]
-        }
-      },
-      "allOf": [
-        {
-          "required": [
-            "@type"
-          ]
-        },
-        {
-          "anyOf": [
-            {
-              "required": [
-                "schema:name"
-              ]
-            },
-            {
-              "required": [
-                "schema:identifier"
-              ]
-            },
-            {
-              "required": [
-                "schema:termCode"
-              ]
-            }
-          ]
-        }
-      ]
-    },
     "Identifier": {
-      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
+      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier.\n",
       "type": "object",
       "properties": {
         "@type": {
@@ -2125,6 +2299,7 @@
         "schema:url": {
           "type": "string",
           "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
           "description": "web-resolveable string for the identifier; host name part is location of a resolver that will return some representation for the given identifier value. E.g. https://doi.org/10.5066/F7VX0DMQ "
         }
       },
@@ -2151,11 +2326,11 @@
       ]
     },
     "Reference": {
-      "description": "Schema for a labeled link, a profile of schema.org/CreativeWork: a resolvable URL with an optional name and description. Optionally carries the DCAT relation surface (dcat:hadRole, dcterms:relation) for a link that expresses a typed relationship rather than a plain reference.\nThose two properties were a separate block, cdifDataType/cdifReference, which was an allOf of this schema plus exactly those two optional properties and nothing else -- its dcat:Relationship co-type mandate had already been removed because it made every labeled link unsatisfiable and broke every schema:license example that followed schema.org's own advice. Since both are optional, folding them in here changes no document's validity while removing a block and five levels of $defs/Reference indirection. cdifReference was retired 2026-09-23.",
+      "description": "Schema for a labeled link, a profile of schema.org/CreativeWork: a resolvable URL (schema:url, required) with an optional name and description. @type must contain schema:CreativeWork, and that is the only type required; other types may be declared beside it. Optionally carries the DCAT relation surface (dcat:hadRole, dcterms:relation) for a link that also expresses a typed relationship; such a link may add dcat:Relationship to @type, but a node typed dcat:Relationship alone is not a labeled link and does not validate.",
       "type": "object",
       "properties": {
         "@type": {
-          "description": "Either construct, or both. A labeled link is a schema:CreativeWork at a URL; a dcat:Relationship is DCAT's association class for a typed relation to another resource. A node may declare both -- CDIF's own relation examples do -- but NEITHER IS REQUIRED TO ACCOMPANY THE OTHER.\nThat is the whole point of the anyOf. Until 2026-09-08 this block's Relation half required contains: dcat:Relationship while the labeled-link half required contains: schema:CreativeWork, and under allOf both applied to every instance, so an ordinary labeled link was unsatisfiable. Of profile-core's licenses the 29 plain strings and 1 @id-reference passed while the 10 that followed schema.org's own recommendation -- \"use schema:CreativeWork to provide a label (name) for the license\" -- failed. 412782113 fixed that by deleting the dcat:Relationship mandate outright, which left the JSON Schema with no notion of dcat:Relationship at all while rules.shacl went on targeting it as a class. A pure DCAT relation then met a SHACL requirement with no schema counterpart. This anyOf restores the type to the schema WITHOUT restoring the conjunction.",
+          "description": "Must contain schema:CreativeWork: a labeled link is a work at a URL. Other types may be listed beside it. A link that also expresses a DCAT relation may add dcat:Relationship, with dcat:hadRole and dcterms:relation; a node typed dcat:Relationship alone is not a labeled link.",
           "default": [
             "schema:CreativeWork"
           ],
@@ -2164,18 +2339,9 @@
             "type": "string"
           },
           "minItems": 1,
-          "anyOf": [
-            {
-              "contains": {
-                "const": "schema:CreativeWork"
-              }
-            },
-            {
-              "contains": {
-                "const": "dcat:Relationship"
-              }
-            }
-          ]
+          "contains": {
+            "const": "schema:CreativeWork"
+          }
         },
         "schema:name": {
           "type": "string"
@@ -2185,10 +2351,11 @@
         },
         "schema:url": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
         },
         "dcat:hadRole": {
-          "description": "Role of the related resource. Present only on a link that expresses a relationship; a plain labeled link such as a license omits it.\nDCAT's declared range is dcat:Role (dcat.ttl: rdfs:range dcat:Role, and dcat:Role rdfs:subClassOf skos:Concept), so the DCAT-native form is a node typed dcat:Role. That form was NOT accepted here before 2026-10-01: this property was cdifConceptOrTermOrString alone, which matches a bare string, a sealed @id reference, a schema:DefinedTerm or a skos:Concept -- none of which a dcat:Role-typed node satisfies, because JSON Schema does no subclass reasoning.\ndcat:Role is added as a branch rather than replacing the others, so the DCAT-native form becomes valid without invalidating anything already written. Note this leaves CDIF LOOSER than DCAT, deliberately: DCAT's range is dcat:Role alone, and CDIF also accepts a plain skos:Concept, a DefinedTerm, an @id reference and a string. That is the same both-forms stance taken on dcterms:relation, and it is a choice rather than an oversight -- do not read the extra branches as something not yet tightened.",
+          "description": "Role of the related resource. Present only on a link that expresses a relationship; a plain labeled link such as a license omits it.\nDCAT's declared range is dcat:Role (dcat.ttl: rdfs:range dcat:Role, and dcat:Role rdfs:subClassOf skos:Concept), so the DCAT-native form is a node typed dcat:Role. It is a branch of its own beside cdifConceptOrTermOrString, which matches a bare string, a sealed @id reference, a schema:DefinedTerm or a skos:Concept -- none of which a dcat:Role-typed node satisfies, because JSON Schema does no subclass reasoning.\nNote this leaves CDIF LOOSER than DCAT, deliberately: DCAT's range is dcat:Role alone, and CDIF also accepts a plain skos:Concept, a DefinedTerm, an @id reference and a string. That is the same both-forms stance taken on dcterms:relation, and it is a choice rather than an oversight -- do not read the extra branches as something not yet tightened.",
           "anyOf": [
             {
               "description": "A dcat:Role -- DCAT's declared range for dcat:hadRole. Defined inline rather than as its own building block because nothing else in the register needs it yet; dcat:hadRole's domain is owl:unionOf [prov:Attribution, dcat:Relationship], so promote it to a block if a qualified attribution ever needs the same shape.\ndcat:Role rdfs:subClassOf skos:Concept, so the skos:prefLabel / skos:inScheme furniture of a concept is permitted alongside; it is not required here because DCAT states no cardinality constraints on the class -- dcat.ttl declares no rdfs:subClassOf and no owl:Restriction on dcat:Relationship, and the \"mandatory\" wording in the DCAT-3 document is prose in the spec tables rather than an axiom in the vocabulary.",
@@ -2219,41 +2386,22 @@
           ]
         },
         "dcterms:relation": {
-          "description": "The related resource -- the DCAT canonical pointer to what is being related to, which is distinct from schema:url, the presentation URL of the link itself.\nAn @id reference is the RECOMMENDED form and a string is permitted, which is DCMI's own position: \"Recommended practice is to identify the related resource by means of a URI. If this is not possible or feasible, a string conforming to a formal identification system may be provided.\" DCMI declares no rdfs:range for this property, and of the 13 DCMI properties carrying an \"intended to be used with non-literal values\" restriction, this is deliberately not one. dcat.ttl does not re-declare or constrain it at all -- the only triple mentioning it in the whole DCAT vocabulary is `dcat:distribution rdfs:subPropertyOf dcterms:relation`.\nSo objectReference-only would be stricter than both DCAT and DCMI and would reject a form the specification sanctions. The anyOf matches how schema:additionalType is handled here: both forms valid, the object form used in examples and required only where a `contains` pins a specific value.\nIt was string-only until 2026-10-01, which rejected the @id form outright. Reported from outside by a PSDI validator taking a things-not-strings approach (profile-core#16): their DCAT catalogue mirrors the DCAT-3 spec examples and wrote {\"@id\": ...}, which failed both layers -- while CDIF's own documented URI serialization policy (agents.md) says URI values SHOULD be {\"@id\": ...}. The register required the one form its own policy argues against.",
+          "description": "The related resource -- the DCAT canonical pointer to what is being related to, which is distinct from schema:url, the presentation URL of the link itself.\nAn @id reference is the RECOMMENDED form and a string is permitted, which is DCMI's own position: \"Recommended practice is to identify the related resource by means of a URI. If this is not possible or feasible, a string conforming to a formal identification system may be provided.\" DCMI declares no rdfs:range for this property, and of the 13 DCMI properties carrying an \"intended to be used with non-literal values\" restriction, this is deliberately not one. dcat.ttl does not re-declare or constrain it at all -- the only triple mentioning it in the whole DCAT vocabulary is `dcat:distribution rdfs:subPropertyOf dcterms:relation`.\nSo objectReference-only would be stricter than both DCAT and DCMI and would reject a form the specification sanctions. The anyOf matches how schema:additionalType is handled here: both forms valid, the object form used in examples and required only where a `contains` pins a specific value.",
           "anyOf": [
             {
               "$ref": "#/$defs/ObjectReference"
             },
             {
               "type": "string",
-              "format": "uri"
+              "format": "uri",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
             }
           ]
         }
       },
       "required": [
-        "@type"
-      ],
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "@type"
-            ],
-            "properties": {
-              "@type": {
-                "contains": {
-                  "const": "schema:CreativeWork"
-                }
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "schema:url"
-            ]
-          }
-        }
+        "@type",
+        "schema:url"
       ]
     },
     "Person": {
@@ -2293,26 +2441,29 @@
           ]
         },
         "schema:alternateName": {
-          "description": "other labels by which the person might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
+          "description": "other labels by which the person might be known, as an array of strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schema:affiliation": {
+          "description": "if affiliation is present, value must be a schema:Organization, or an array of schema:Organization.",
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/Organization"
             },
             {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/Organization"
               }
             }
           ]
         },
-        "schema:affiliation": {
-          "$ref": "#/$defs/Organization",
-          "description": "if affiliation is present, value must be a schema:Organization."
-        },
         "schema:contactPoint": {
           "type": "object",
-          "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so requiring email made such records invalid.",
+          "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so email is not required.",
           "properties": {
             "@type": {
               "default": [
@@ -2333,7 +2484,8 @@
             },
             "schema:url": {
               "type": "string",
-              "format": "uri"
+              "format": "uri",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
             }
           },
           "required": [
@@ -2396,24 +2548,13 @@
           "type": "string"
         },
         "@type": {
+          "description": "Must include schema:Organization. Other type tokens may sit beside it, for example a more specific kind of organization such as schema:FundingAgency, schema:Consortium or schema:ResearchOrganization; that kind may be given in schema:additionalType instead.",
           "default": [
             "schema:Organization"
           ],
           "type": "array",
           "items": {
-            "type": "string",
-            "enum": [
-              "schema:Organization",
-              "schema:FundingAgency",
-              "schema:Consortium",
-              "schema:Corporation",
-              "schema:EducationalOrganization",
-              "schema:FundingScheme",
-              "schema:GovernmentOrganization",
-              "schema:NGO",
-              "schema:Project",
-              "schema:ResearchOrganization"
-            ]
+            "type": "string"
           },
           "contains": {
             "const": "schema:Organization"
@@ -2431,18 +2572,11 @@
           "description": "string label for organization that is meaningful for human users"
         },
         "schema:alternateName": {
-          "description": "other labels by which the organization might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          ]
+          "description": "other labels by which the organization might be known, as an array of strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "schema:description": {
           "type": "string",
@@ -2496,125 +2630,6 @@
         }
       ]
     },
-    "NiaidDefinedTerm": {
-      "title": "NIAID defined term",
-      "description": "A schema:DefinedTerm with NIAID's annotations. The NIAID Data Discovery Portal annotates every term it attaches to a dataset (species, infectious agents, health conditions, measurement techniques, variables): whether a curator checked it, the text it was matched from, who or what curated it, and for a taxon its common name. Across the portal's records these properties appear on DefinedTerms and nowhere else, so this block is an extension of that type and requires it.",
-      "type": "object",
-      "allOf": [
-        {
-          "description": "A defined term, or a reference to one. It must name or identify the term.",
-          "type": "object",
-          "properties": {
-            "@id": {
-              "type": "string"
-            },
-            "@type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "schema:name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "schema:identifier": {
-              "type": "string"
-            },
-            "schema:url": {
-              "type": "string"
-            },
-            "schema:inDefinedTermSet": {
-              "type": "string"
-            },
-            "schema:termCode": {
-              "type": "string"
-            }
-          },
-          "anyOf": [
-            {
-              "required": [
-                "schema:name"
-              ]
-            },
-            {
-              "required": [
-                "schema:identifier"
-              ]
-            },
-            {
-              "required": [
-                "@id"
-              ]
-            }
-          ]
-        }
-      ],
-      "properties": {
-        "@type": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "contains": {
-            "const": "schema:DefinedTerm"
-          },
-          "minItems": 1
-        },
-        "nde:isCurated": {
-          "description": "Whether a curator checked the term against its source text.",
-          "type": "boolean"
-        },
-        "nde:originalName": {
-          "description": "The text in the source record the term was matched from.",
-          "type": "string"
-        },
-        "nde:curatedBy": {
-          "description": "Who or what produced or checked the annotation, often software (PubTator, GPT-4o-mini, the Biothings API).",
-          "type": "object",
-          "properties": {
-            "schema:name": {
-              "type": "string"
-            },
-            "schema:url": {
-              "type": "string"
-            },
-            "schema:dateModified": {
-              "type": "string"
-            },
-            "schema:archivedAt": {
-              "type": "string"
-            },
-            "nde:versionDate": {
-              "type": "string"
-            }
-          }
-        },
-        "cdifniaid:commonName": {
-          "description": "The common name of a taxon, e.g. Human for Homo sapiens.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "@type"
-      ]
-    },
     "additionalTypeValue": {
       "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
       "anyOf": [
@@ -2625,7 +2640,86 @@
           "$ref": "#/$defs/ObjectReference"
         },
         {
-          "$ref": "#/$defs/DefinedTerm"
+          "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
+          "type": "object",
+          "properties": {
+            "@type": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "contains": {
+                "const": "schema:DefinedTerm"
+              },
+              "minItems": 1
+            },
+            "schema:name": {
+              "type": "string",
+              "description": "text label for the term that is useful to human user"
+            },
+            "schema:identifier": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/Identifier"
+                }
+              ]
+            },
+            "schema:inDefinedTermSet": {
+              "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                }
+              ]
+            },
+            "schema:termCode": {
+              "type": "string",
+              "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+            },
+            "schema:about": {
+              "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/$defs/ObjectReference"
+                }
+              ]
+            }
+          },
+          "allOf": [
+            {
+              "required": [
+                "@type"
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "required": [
+                    "schema:name"
+                  ]
+                },
+                {
+                  "required": [
+                    "schema:identifier"
+                  ]
+                },
+                {
+                  "required": [
+                    "schema:termCode"
+                  ]
+                }
+              ]
+            }
+          ]
         },
         {
           "allOf": [
@@ -2647,97 +2741,105 @@
       "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?([T ].*)?$"
     },
     "terms": {
-      "description": "NIAID's annotated terms; each must be a schema:DefinedTerm.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/NiaidDefinedTerm"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/NiaidDefinedTerm"
-          }
-        }
-      ]
-    },
-    "termsOrText": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "description": "An object carrying one of NIAID's term annotations, which must then be a NIAID defined term. Other objects are left to CDIF's own rules.",
-          "type": "object",
-          "if": {
-            "anyOf": [
-              {
-                "required": [
-                  "nde:isCurated"
-                ]
-              },
-              {
-                "required": [
-                  "nde:originalName"
-                ]
-              },
-              {
-                "required": [
-                  "nde:curatedBy"
-                ]
-              },
-              {
-                "required": [
-                  "cdifniaid:commonName"
-                ]
-              }
-            ]
+      "description": "An array of vocabulary values.",
+      "type": "array",
+      "items": {
+        "description": "One vocabulary value: a string, an @id reference, a schema:DefinedTerm or an inline skos:Concept (CDIF's cdifConceptOrTermOrString). An object carrying one of NIAID's term annotations must also be a NIAID defined term.",
+        "allOf": [
+          {
+            "$ref": "#/$defs/cdifConceptOrTermOrString"
           },
-          "then": {
-            "$ref": "#/$defs/NiaidDefinedTerm"
-          }
-        },
-        {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "description": "An object carrying one of NIAID's term annotations, which must then be a NIAID defined term. Other objects are left to CDIF's own rules.",
-                "type": "object",
-                "if": {
-                  "anyOf": [
-                    {
-                      "required": [
-                        "nde:isCurated"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "nde:originalName"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "nde:curatedBy"
-                      ]
-                    },
-                    {
-                      "required": [
-                        "cdifniaid:commonName"
-                      ]
-                    }
+          {
+            "if": {
+              "type": "object",
+              "anyOf": [
+                {
+                  "required": [
+                    "nde:isCurated"
                   ]
                 },
-                "then": {
-                  "$ref": "#/$defs/NiaidDefinedTerm"
+                {
+                  "required": [
+                    "nde:originalName"
+                  ]
+                },
+                {
+                  "required": [
+                    "nde:curatedBy"
+                  ]
+                },
+                {
+                  "required": [
+                    "cdifniaid:commonName"
+                  ]
                 }
-              }
-            ]
+              ]
+            },
+            "then": {
+              "title": "NIAID defined term",
+              "description": "A schema:DefinedTerm with NIAID's annotations. The NIAID Data Discovery Portal annotates every term it attaches to a dataset (species, infectious agents, health conditions, measurement techniques, variables): whether a curator checked it, the text it was matched from, who or what curated it, and for a taxon its common name. Across the portal's records these properties appear on DefinedTerms and nowhere else, so this block is an extension of that type and requires it.",
+              "type": "object",
+              "allOf": [
+                {
+                  "$ref": "#/$defs/term"
+                }
+              ],
+              "properties": {
+                "@type": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "contains": {
+                    "const": "schema:DefinedTerm"
+                  },
+                  "minItems": 1
+                },
+                "nde:isCurated": {
+                  "description": "Whether a curator checked the term against its source text.",
+                  "type": "boolean"
+                },
+                "nde:originalName": {
+                  "description": "The text in the source record the term was matched from.",
+                  "type": "string"
+                },
+                "nde:curatedBy": {
+                  "$ref": "#/$defs/curator",
+                  "description": "Who or what produced or checked the annotation, often software (PubTator, GPT-4o-mini, the Biothings API)."
+                },
+                "cdifniaid:commonName": {
+                  "description": "The common name of a taxon, e.g. Human for Homo sapiens.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "@type"
+              ]
+            }
           }
+        ]
+      }
+    },
+    "curator": {
+      "description": "An agent, software application or catalog that curated something, and when. The portal types it as SoftwareApplication, Organization or DataCatalog, so the type is not constrained.",
+      "type": "object",
+      "properties": {
+        "schema:name": {
+          "type": "string"
+        },
+        "schema:url": {
+          "type": "string"
+        },
+        "schema:dateModified": {
+          "type": "string"
+        },
+        "schema:archivedAt": {
+          "type": "string"
+        },
+        "nde:versionDate": {
+          "type": "string"
         }
-      ]
+      }
     },
     "sample": {
       "description": "A sample; nde:Sample is NIAID's subclass of the Bioschemas sample.",
@@ -2977,7 +3079,7 @@
           "type": "object",
           "properties": {
             "nde:cellType": {
-              "$ref": "#/$defs/BioschemasSample_termsOrText"
+              "$ref": "#/$defs/terms"
             },
             "nde:associatedGenotype": {
               "$ref": "#/$defs/BioschemasSample_termsOrText"
@@ -3447,6 +3549,70 @@
         }
       ]
     },
+    "term": {
+      "description": "A defined term, or a reference to one. It must name or identify the term.",
+      "type": "object",
+      "properties": {
+        "@id": {
+          "type": "string"
+        },
+        "@type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "schema:name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "schema:identifier": {
+          "type": "string"
+        },
+        "schema:url": {
+          "type": "string"
+        },
+        "schema:inDefinedTermSet": {
+          "type": "string"
+        },
+        "schema:termCode": {
+          "type": "string"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "schema:name"
+          ]
+        },
+        {
+          "required": [
+            "schema:identifier"
+          ]
+        },
+        {
+          "required": [
+            "@id"
+          ]
+        }
+      ]
+    },
     "work": {
       "description": "A cited or citing work. One carrying NIAID's PubMed id, DOI or journal names must be a NIAID creative work; a string or any other object is left to CDIF's own rules.",
       "anyOf": [
@@ -3592,68 +3758,7 @@
           "type": "string"
         },
         {
-          "description": "A defined term, or a reference to one. It must name or identify the term.",
-          "type": "object",
-          "properties": {
-            "@id": {
-              "type": "string"
-            },
-            "@type": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "schema:name": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
-            },
-            "schema:identifier": {
-              "type": "string"
-            },
-            "schema:url": {
-              "type": "string"
-            },
-            "schema:inDefinedTermSet": {
-              "type": "string"
-            },
-            "schema:termCode": {
-              "type": "string"
-            }
-          },
-          "anyOf": [
-            {
-              "required": [
-                "schema:name"
-              ]
-            },
-            {
-              "required": [
-                "schema:identifier"
-              ]
-            },
-            {
-              "required": [
-                "@id"
-              ]
-            }
-          ]
+          "$ref": "#/$defs/term"
         }
       ]
     }

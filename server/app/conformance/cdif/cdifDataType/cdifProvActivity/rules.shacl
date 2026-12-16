@@ -44,8 +44,8 @@ cdifd:cdifProvActivityShape
 	) ;
 	sh:message "A cdifProvActivity must have at least one of schema:instrument, schema:object or schema:actionProcess" ;
 
-	# schema:name check removed — provActivity/rules.shacl is the
-	# authoritative source (cdifd:provActivityShape) to avoid
+	# No schema:name check here: provActivity/rules.shacl is the
+	# authoritative source (cdifd:provActivityShape), which avoids
 	# duplicate violations on dual-typed Action/Activity nodes.
 
 	# -- RECOMMENDED (Warning) --

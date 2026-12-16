@@ -112,10 +112,12 @@ cdifd:CDIFDefinedTermShape a sh:NodeShape ;
       }""" ] .
 
 cdifd:CDIFEntryPointShape a sh:NodeShape ;
-    sh:message "A schema:EntryPoint must say where it points: schema:url for a fixed address, or schema:urlTemplate for a parameterised one." ;
+    sh:message "A schema:EntryPoint must say what it points to: schema:url for a fixed address, schema:urlTemplate for a parameterised one, or at least a non-empty schema:name describing the target." ;
     sh:or ( [ sh:property [ sh:minCount 1 ;
                         sh:path schema:url ] ] [ sh:property [ sh:minCount 1 ;
-                        sh:path schema:urlTemplate ] ] ) ;
+                        sh:path schema:urlTemplate ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:minLength 1 ;
+                        sh:path schema:name ] ] ) ;
     sh:property [ a sh:PropertyShape ;
             sh:datatype xsd:string ;
             sh:message "If a schema:EntryPoint carries schema:url, it must be an http(s), ftp(s), sftp, s3 or gs URL." ;
@@ -211,6 +213,25 @@ cdifd:CDIFLabeledLinkShape a sh:NodeShape ;
             }
         """ ] .
 
+cdifd:CDIFLabeledLinkTypeShape a sh:NodeShape ;
+    sh:class schema:CreativeWork ;
+    sh:message "A dcat:Relationship used as a labeled link (a licence, terms of service, documentation, publishing principles, conditions of access, external definition or source) must also be typed schema:CreativeWork and carry a schema:url." ;
+    sh:severity sh:Warning ;
+    sh:target [ a sh:SPARQLTarget ;
+            sh:select """
+            PREFIX schema: <http://schema.org/>
+            PREFIX spdx: <http://spdx.org/rdf/terms#>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
+            PREFIX dcat: <http://www.w3.org/ns/dcat#>
+            SELECT DISTINCT ?this WHERE {
+                ?s (schema:license|schema:conditionsOfAccess|schema:publishingPrinciples
+                    |schema:documentation|schema:termsOfService|spdx:license
+                    |cdif:externalDefinition|prov:wasDerivedFrom|schema:url) ?this .
+                ?this a dcat:Relationship .
+            }
+        """ ] .
+
 cdifd:CDIFLabeledLinkUrlValueShape a sh:NodeShape ;
     sh:property [ sh:datatype xsd:string ;
             sh:message "A schema:CreativeWork's schema:url should be an http(s), ftp(s), sftp, s3 or gs URL. Whether it resolves is not tested." ;
@@ -273,11 +294,17 @@ cdifd:CDIFProvenanceConformsToShape a sh:NodeShape ;
             sh:select """
             PREFIX schema: <http://schema.org/>
             PREFIX dcat: <http://www.w3.org/ns/dcat#>
+            PREFIX prov: <http://www.w3.org/ns/prov#>
             SELECT DISTINCT ?this WHERE {
                 ?this a schema:Dataset ;
                       schema:additionalType dcat:CatalogRecord .
                 { ?this schema:about ?resource } UNION { ?resource schema:subjectOf ?this }
                 ?resource a schema:Dataset .
+                ?resource prov:wasGeneratedBy ?activity .
+                ?activity a prov:Activity, schema:Action .
+                { ?activity schema:instrument ?used }
+                UNION { ?activity schema:object ?used }
+                UNION { ?activity schema:actionProcess ?used }
             }
         """ ] .
 
@@ -297,15 +324,15 @@ cdifd:CDIFProvenanceShape a sh:NodeShape ;
                 FILTER( ?at = <http://www.w3.org/ns/dcat#CatalogRecord> )
               }
               # Not a file inside a packaged download: the same exclusion as
-              # cdifCore's CDIFDatasetMandatoryShape (review SH-3.3-dsparts). A
-              # schema:hasPart of a distribution may be typed schema:Dataset, but
-              # it is a component of the download, not a documented dataset
-              # (release-guide review V6, 2026-12-04).
+              # cdifCore's CDIFDatasetMandatoryShape. A schema:hasPart of a
+              # distribution may be typed schema:Dataset, but it is a component of
+              # the download, not a documented dataset. At any depth, and below a
+              # part typed schema:DataDownload as well.
               FILTER NOT EXISTS {
-                ?dsd schema:distribution ?dist .
-                ?dist schema:hasPart ?this .
+                ?bundle schema:hasPart+ ?this .
+                { ?dsd schema:distribution ?bundle } UNION { ?bundle a schema:DataDownload }
               }
-              # Not a member dataset of a collection: cdifCore's CDIFCollectionMemberShape
+              # Not a member dataset of a collection: cdifManifest's CDIFCollectionMemberShape
               # states what a member needs.
               FILTER NOT EXISTS {
                 ?coll schema:hasPart ?this .
@@ -317,7 +344,7 @@ cdifd:CDIFProvenanceShape a sh:NodeShape ;
           """ ] .
 
 cdifd:CDIFRelationShape a sh:NodeShape ;
-    sh:message "On a dcat:Relationship, dcterms:relation names the related resource and dcat:hadRole (a skos:Concept) classifies the relation. A Relationship that also declares schema:CreativeWork is a labeled link as well, and CDIFLabeledLinkShape asks for its schema:url." ;
+    sh:message "On a dcat:Relationship, dcterms:relation names the related resource and dcat:hadRole (a skos:Concept) classifies the relation. Used as a CDIF labeled link, a Relationship must also declare schema:CreativeWork, and CDIFLabeledLinkShape asks for its schema:url." ;
     sh:property [ a sh:PropertyShape ;
             sh:maxCount 1 ;
             sh:message "dcterms:relation must be an @id reference to the related resource (recommended) or a URI-shaped string. DCMI recommends the URI form and permits the string form." ;
@@ -367,9 +394,9 @@ cdifd:CDIFadditionalPropertyShape a sh:NodeShape ;
             sh:minCount 1 ;
             sh:path schema:propertyID ;
             sh:severity sh:Warning ],
-        [ sh:message "The propertyID identifies the kind of property represented. A propertyID must be a URI reference, a name string, or a schema:DefinedTerm." ;
+        [ sh:message "The propertyID identifies the kind of property represented. A propertyID must be a URI reference, a name string, a schema:DefinedTerm or a skos:Concept." ;
             sh:or ( [ sh:nodeKind sh:IRI ] [ sh:datatype xsd:string ;
-                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ] ) ;
+                        sh:minLength 1 ] [ sh:class schema:DefinedTerm ] [ sh:class skos:Concept ] ) ;
             sh:path schema:propertyID ;
             sh:severity sh:Warning ],
         cdifd:additionalPropertyNameProperty ;
@@ -610,9 +637,11 @@ cdifd:instrumentNode a sh:NodeShape ;
           }""" ] .
 
 cdifd:linkRoleTargetUrlShape a sh:NodeShape ;
-    sh:property [ sh:message "The schema:target of a schema:LinkRole must give its schema:url." ;
-            sh:minCount 1 ;
-            sh:path schema:url ] ;
+    sh:message "The schema:target of a schema:LinkRole must give a schema:url or a non-empty schema:name." ;
+    sh:or ( [ sh:property [ sh:minCount 1 ;
+                        sh:path schema:url ] ] [ sh:property [ sh:minCount 1 ;
+                        sh:minLength 1 ;
+                        sh:path schema:name ] ] ) ;
     sh:target [ a sh:SPARQLTarget ;
             sh:select """
             PREFIX schema: <http://schema.org/>
@@ -648,7 +677,7 @@ cdifd:spatialPlaceShape a sh:NodeShape ;
                         sh:minCount 1 ;
                         sh:or ( [ sh:node cdifd:geoCoordinatesNode ] [ sh:node cdifd:geoShapeNode ] ) ;
                         sh:path schema:geo ] ] [ sh:property [ sh:minCount 1 ;
-                        sh:or ( [ sh:datatype xsd:string ] [ sh:node cdifd:spatialExtentDefinedTermShape ] ) ;
+                        sh:or ( [ sh:datatype xsd:string ] [ sh:node cdifd:spatialExtentDefinedTermShape ] [ sh:nodeKind sh:IRI ] [ sh:class skos:Concept ] ) ;
                         sh:path schema:name ] ] [ sh:property [ sh:minCount 1 ;
                         sh:or ( [ sh:nodeKind sh:IRIOrLiteral ] [ sh:class schema:PropertyValue ] ) ;
                         sh:path schema:identifier ] ] [ sh:property [ sh:minCount 1 ;
@@ -719,7 +748,7 @@ cdifd:personNameProperty a sh:PropertyShape ;
 cdifd:roleNameProperty a sh:PropertyShape ;
     sh:message "a Role must provide a roleName, ideally the value is a term from a controlled vocabulary or an IRI for a role concept. For terms from a vocabulary, recommend using schema:DefinedTerm" ;
     sh:minCount 1 ;
-    sh:or ( [ sh:datatype xsd:string ] [ sh:class schema:DefinedTerm ] ) ;
+    sh:or ( [ sh:datatype xsd:string ] [ sh:nodeKind sh:IRI ] [ sh:class schema:DefinedTerm ] [ sh:class skos:Concept ] ) ;
     sh:path schema:roleName .
 
 cdifd:spatialExtentDefinedTermShape a sh:NodeShape ;

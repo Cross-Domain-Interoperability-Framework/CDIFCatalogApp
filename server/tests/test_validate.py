@@ -278,7 +278,7 @@ def rule_messages(profile):
 
 PROFILES = [
     "CoreDiscovery", "cdifCore",
-    # The rest of the CDIF 2.0 profiles, pinned from the same snapshot-2026-12-08 tag.
+    # The rest of the CDIF 2.0 profiles, pinned from the same snapshot-2026-12-16 tag.
     "cdifAccess", "cdifCodelist", "cdifConceptScheme", "cdifDataDescription", "cdifDataStructure",
     "cdifDiscovery", "cdifManifest", "cdifProvenance", "cdifComplete", "cdifNIAID", "xasDocument",
     # CDIF 1.1 profiles, pinned from the metadataBuildingBlocks profiles-v1.1 tag.

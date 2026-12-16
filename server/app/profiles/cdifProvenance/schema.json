@@ -47,7 +47,7 @@
           "const": "http://www.opengis.net/ont/sf#"
         },
         "cdi": {
-          "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+          "const": "http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/"
         },
         "cdif": {
           "const": "https://w3id.org/cdif/"
@@ -230,7 +230,7 @@
                                   "type": "string"
                                 },
                                 "minItems": 1,
-                                "description": "Must include schema:Product. schema:Thing is allowed but no longer required -- Product is a subclass of Thing, so it adds nothing. May include additional types.",
+                                "description": "Must include schema:Product. schema:Thing is allowed but not required -- Product is a subclass of Thing, so it adds nothing. May include additional types.",
                                 "contains": {
                                   "const": "schema:Product"
                                 }
@@ -245,7 +245,7 @@
                               },
                               "schema:name": {
                                 "type": "string",
-                                "minLength": 3,
+                                "minLength": 1,
                                 "description": "Human-readable name for this instrument."
                               },
                               "schema:description": {
@@ -256,14 +256,7 @@
                                 "description": "Alternate name(s), e.g. specific make/model designation, common abbreviation.",
                                 "type": "array",
                                 "items": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "$ref": "#/$defs/ObjectReference"
-                                    }
-                                  ]
+                                  "type": "string"
                                 }
                               },
                               "schema:identifier": {
@@ -283,6 +276,7 @@
                               "schema:url": {
                                 "type": "string",
                                 "format": "uri",
+                                "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
                                 "description": "Landing page URL for this instrument."
                               },
                               "schema:manufacturer": {
@@ -325,10 +319,10 @@
                                 ]
                               },
                               "schema:category": {
-                                "description": "Instrument type classification(s) from a controlled vocabulary.",
+                                "description": "Instrument type classification(s) from a controlled vocabulary, each a string, an @id reference, a schema:DefinedTerm or an inline skos:Concept.",
                                 "type": "array",
                                 "items": {
-                                  "$ref": "#/$defs/DefinedTerm"
+                                  "$ref": "#/$defs/CdifConceptOrTermOrString"
                                 }
                               },
                               "schema:owner": {
@@ -381,9 +375,9 @@
                               },
                               "schema:relatedLink": {
                                 "type": "array",
-                                "description": "Links to related resources (manuals, datasheets, calibration records, related instruments), each naming how the target relates to the instrument. Uses the same linkRole block as cdifCore; before 2026-09-23 this property was a labeled link here and a LinkRole there.",
+                                "description": "Links to related resources (manuals, datasheets, calibration records, related instruments), each naming how the target relates to the instrument. Uses the same linkRole block as cdifCore.",
                                 "items": {
-                                  "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile (where it lived until 2026-09-23) so that more than one consumer can reuse it. While it was inline in cdifCore, schemaorgProperties/instrument could not reach it and defined schema:relatedLink as a labeled link instead -- the same property carrying two different shapes depending on which node held it.",
+                                  "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile so that more than one consumer can reuse it.",
                                   "type": "object",
                                   "properties": {
                                     "@type": {
@@ -400,32 +394,12 @@
                                       "minItems": 1
                                     },
                                     "schema:linkRelationship": {
-                                      "title": "CDIF Concept-or-Term-or-String",
-                                      "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for.",
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "description": "A SKOS concept identified by URI, a schema:DefinedTerm, or an inline cdif:Concept. Shared shape used wherever a CDIF property carries either a controlled-vocabulary reference or an inline concept definition.",
-                                          "anyOf": [
-                                            {
-                                              "$ref": "#/$defs/ObjectReference",
-                                              "description": "reference to a skos concept for the data type"
-                                            },
-                                            {
-                                              "$ref": "#/$defs/DefinedTerm"
-                                            },
-                                            {
-                                              "$ref": "#/$defs/Concept"
-                                            }
-                                          ]
-                                        }
-                                      ]
+                                      "$ref": "#/$defs/CdifConceptOrTermOrString",
+                                      "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for."
                                     },
                                     "schema:target": {
                                       "type": "object",
-                                      "description": "The entry point being linked to. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
+                                      "description": "The entry point being linked to. It gives a schema:url, a schema:name, or both: a target that is known only by a description, such as a cited work with no web address, carries the name alone. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
                                       "properties": {
                                         "@type": {
                                           "default": [
@@ -441,20 +415,36 @@
                                           "minItems": 1
                                         },
                                         "schema:name": {
-                                          "type": "string"
+                                          "type": "string",
+                                          "minLength": 1
                                         },
                                         "schema:url": {
                                           "type": "string",
-                                          "format": "uri"
+                                          "format": "uri",
+                                          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
                                         },
                                         "schema:encodingFormat": {
-                                          "type": "string",
-                                          "description": "registered MIME types are expected"
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "description": "registered MIME types are expected; an array of strings"
                                         }
                                       },
                                       "required": [
-                                        "@type",
-                                        "schema:url"
+                                        "@type"
+                                      ],
+                                      "anyOf": [
+                                        {
+                                          "required": [
+                                            "schema:url"
+                                          ]
+                                        },
+                                        {
+                                          "required": [
+                                            "schema:name"
+                                          ]
+                                        }
                                       ]
                                     }
                                   },
@@ -541,7 +531,8 @@
                               },
                               "schema:url": {
                                 "type": "string",
-                                "format": "uri"
+                                "format": "uri",
+                                "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
                               }
                             },
                             "required": [
@@ -709,15 +700,8 @@
                         }
                       },
                       "schema:name": {
-                        "description": "A place name for the location, either as a string or a DefinedTerm from a gazetteer.",
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "$ref": "#/$defs/DefinedTerm"
-                          }
-                        ]
+                        "$ref": "#/$defs/CdifConceptOrTermOrString",
+                        "description": "A place name for the location. A place is a thing in the world, so the name may be a string or a vocabulary value, such as a gazetteer entry (a schema:DefinedTerm, an inline skos:Concept or an @id reference; the shared cdifConceptOrTermOrString union). Other names go in schema:alternateName, other identifiers in schema:sameAs."
                       },
                       "schema:identifier": {
                         "description": "Formal identifier for this place (e.g. ROR identifier for a facility).",
@@ -731,7 +715,14 @@
                         ]
                       },
                       "schema:alternateName": {
-                        "description": "Alternate or abbreviated name(s) for this place.",
+                        "description": "Alternate or abbreviated name(s) for this place, as plain strings. An alternate identifier goes in schema:sameAs.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "schema:sameAs": {
+                        "description": "other identifiers for the place, e.g. its entries in other gazetteers",
                         "type": "array",
                         "items": {
                           "anyOf": [
@@ -739,7 +730,7 @@
                               "type": "string"
                             },
                             {
-                              "$ref": "#/$defs/DefinedTerm"
+                              "$ref": "#/$defs/ObjectReference"
                             }
                           ]
                         }
@@ -1039,26 +1030,29 @@
           ]
         },
         "schema:alternateName": {
-          "description": "other labels by which the person might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
+          "description": "other labels by which the person might be known, as an array of strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schema:affiliation": {
+          "description": "if affiliation is present, value must be a schema:Organization, or an array of schema:Organization.",
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/Organization"
             },
             {
               "type": "array",
               "items": {
-                "type": "string"
+                "$ref": "#/$defs/Organization"
               }
             }
           ]
         },
-        "schema:affiliation": {
-          "$ref": "#/$defs/Organization",
-          "description": "if affiliation is present, value must be a schema:Organization."
-        },
         "schema:contactPoint": {
           "type": "object",
-          "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so requiring email made such records invalid.",
+          "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so email is not required.",
           "properties": {
             "@type": {
               "default": [
@@ -1079,7 +1073,8 @@
             },
             "schema:url": {
               "type": "string",
-              "format": "uri"
+              "format": "uri",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
             }
           },
           "required": [
@@ -1136,7 +1131,7 @@
       ]
     },
     "Identifier": {
-      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
+      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier.\n",
       "type": "object",
       "properties": {
         "@type": {
@@ -1167,6 +1162,7 @@
         "schema:url": {
           "type": "string",
           "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
           "description": "web-resolveable string for the identifier; host name part is location of a resolver that will return some representation for the given identifier value. E.g. https://doi.org/10.5066/F7VX0DMQ "
         }
       },
@@ -1199,24 +1195,13 @@
           "type": "string"
         },
         "@type": {
+          "description": "Must include schema:Organization. Other type tokens may sit beside it, for example a more specific kind of organization such as schema:FundingAgency, schema:Consortium or schema:ResearchOrganization; that kind may be given in schema:additionalType instead.",
           "default": [
             "schema:Organization"
           ],
           "type": "array",
           "items": {
-            "type": "string",
-            "enum": [
-              "schema:Organization",
-              "schema:FundingAgency",
-              "schema:Consortium",
-              "schema:Corporation",
-              "schema:EducationalOrganization",
-              "schema:FundingScheme",
-              "schema:GovernmentOrganization",
-              "schema:NGO",
-              "schema:Project",
-              "schema:ResearchOrganization"
-            ]
+            "type": "string"
           },
           "contains": {
             "const": "schema:Organization"
@@ -1234,18 +1219,11 @@
           "description": "string label for organization that is meaningful for human users"
         },
         "schema:alternateName": {
-          "description": "other labels by which the organization might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          ]
+          "description": "other labels by which the organization might be known, as an array of strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "schema:description": {
           "type": "string",
@@ -1299,6 +1277,30 @@
         }
       ]
     },
+    "CdifConceptOrTermOrString": {
+      "title": "CDIF Concept-or-Term-or-String",
+      "description": "Shared shape for a CDIF property that carries either a controlled-vocabulary value or a bare string label. Wraps cdifConceptOrTerm (SKOS-concept @id-ref, schema:DefinedTerm, or inline cdif:Concept) with a plain-string alternative used for legacy or single-word labels not yet bound to a vocabulary.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "description": "A SKOS concept identified by URI, a schema:DefinedTerm, or an inline cdif:Concept. Shared shape used wherever a CDIF property carries either a controlled-vocabulary reference or an inline concept definition.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectReference",
+              "description": "reference to a skos concept for the data type"
+            },
+            {
+              "$ref": "#/$defs/DefinedTerm"
+            },
+            {
+              "$ref": "#/$defs/Concept"
+            }
+          ]
+        }
+      ]
+    },
     "DefinedTerm": {
       "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
       "type": "object",
@@ -1328,7 +1330,7 @@
           ]
         },
         "schema:inDefinedTermSet": {
-          "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
+          "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks.",
           "anyOf": [
             {
               "type": "string"
@@ -1399,28 +1401,7 @@
           "minItems": 1
         },
         "schema:roleName": {
-          "title": "CDIF Concept-or-Term-or-String",
-          "description": "Shared shape for a CDIF property that carries either a controlled-vocabulary value or a bare string label. Wraps cdifConceptOrTerm (SKOS-concept @id-ref, schema:DefinedTerm, or inline cdif:Concept) with a plain-string alternative used for legacy or single-word labels not yet bound to a vocabulary.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "description": "A SKOS concept identified by URI, a schema:DefinedTerm, or an inline cdif:Concept. Shared shape used wherever a CDIF property carries either a controlled-vocabulary reference or an inline concept definition.",
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/ObjectReference",
-                  "description": "reference to a skos concept for the data type"
-                },
-                {
-                  "$ref": "#/$defs/DefinedTerm"
-                },
-                {
-                  "$ref": "#/$defs/Concept"
-                }
-              ]
-            }
-          ]
+          "$ref": "#/$defs/CdifConceptOrTermOrString"
         },
         "schema:contributor": {
           "$ref": "#/$defs/RoleFiller"
@@ -1472,17 +1453,7 @@
         "schema:propertyID": {
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "$ref": "#/$defs/ObjectReference"
-              },
-              {
-                "$ref": "#/$defs/DefinedTerm"
-              }
-            ]
+            "$ref": "#/$defs/CdifConceptOrTermOrString"
           },
           "minItems": 1,
           "description": "identifier or name for the property concept quantified by the values in this variable slot. Multiple values can specify the property at different levels of granularity."
@@ -1521,6 +1492,7 @@
         }
       },
       "required": [
+        "@type",
         "schema:name",
         "schema:value"
       ]
@@ -1595,6 +1567,7 @@
         "schema:url": {
           "type": "string",
           "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
           "description": "URL to a published methodology or protocol document"
         },
         "schema:isBasedOn": {
@@ -2084,7 +2057,7 @@
     "AdditionalPropertySpecification": {
       "type": "object",
       "title": "additionalProperty PropertyValueSpecification",
-      "description": "A parameter specification (an overridable default) declared on a procedure / plan instrument, typed schema:PropertyValueSpecification; the default sits in schema:defaultValue. Contrast with AdditionalProperty (schema:PropertyValue), the concrete-value form carried by an analysis-event instrument.\nUntil 2026-10-09 this declared only '@type' and schema:name, so the description named schema:defaultValue as the point of the shape while the schema did not declare it. The object is open, so nothing failed -- 203 entries in geochemBuildingBlocks carried a default that no schema described, and a placement path ending in schema:defaultValue could not be told from a misspelling.\nA domain profile adds its own keys here (geochemBuildingBlocks carries ada:dataType and ada:fieldScope on every one of these entries). Those stay out of this block: it is a generic schema.org shape with several consumers, and only the schema.org properties are its to declare.",
+      "description": "A parameter specification (an overridable default) declared on a procedure / plan instrument, typed schema:PropertyValueSpecification; the default sits in schema:defaultValue. Contrast with AdditionalProperty (schema:PropertyValue), the concrete-value form carried by an analysis-event instrument.\nA domain profile adds its own keys here (geochemBuildingBlocks carries ada:dataType and ada:fieldScope on every one of these entries). Those stay out of this block: it is a generic schema.org shape with several consumers, and only the schema.org properties are its to declare.",
       "properties": {
         "@type": {
           "type": "array",
@@ -2108,7 +2081,7 @@
           "description": "The overridable default this specification carries -- the value that applies unless the analysis overrides it. Left untyped: a default may be a string, a number or a boolean, and which one is a property of the parameter rather than of this shape."
         },
         "schema:value": {
-          "description": "A value fixed by the procedure, where the parameter is NOT overridable. Both keys are declared because both occur: measured across the geochemBuildingBlocks corpus on 2026-10-09, of 369 PropertyValueSpecification entries under schema:instrument, 203 carry schema:defaultValue and 166 carry schema:value. A specification that pins a value rather than defaulting one is still a specification."
+          "description": "A value fixed by the procedure, where the parameter is NOT overridable. Both keys are declared because both occur. A specification that pins a value rather than defaulting one is still a specification."
         },
         "schema:description": {
           "description": "Guidance text for the parameter, e.g. shown beside a form control.",
@@ -2153,7 +2126,7 @@
         },
         "schema:name": {
           "type": "string",
-          "minLength": 3
+          "minLength": 1
         },
         "schema:description": {
           "type": "string"
@@ -2357,6 +2330,7 @@
         "schema:url": {
           "type": "string",
           "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
           "description": "URL to documentation for this step"
         },
         "schema:position": {
@@ -2464,7 +2438,7 @@
                             "type": "string"
                           },
                           "minItems": 1,
-                          "description": "Must include schema:Product. schema:Thing is allowed but no longer required -- Product is a subclass of Thing, so it adds nothing. May include additional types.",
+                          "description": "Must include schema:Product. schema:Thing is allowed but not required -- Product is a subclass of Thing, so it adds nothing. May include additional types.",
                           "contains": {
                             "const": "schema:Product"
                           }
@@ -2479,7 +2453,7 @@
                         },
                         "schema:name": {
                           "type": "string",
-                          "minLength": 3,
+                          "minLength": 1,
                           "description": "Human-readable name for this instrument."
                         },
                         "schema:description": {
@@ -2490,14 +2464,7 @@
                           "description": "Alternate name(s), e.g. specific make/model designation, common abbreviation.",
                           "type": "array",
                           "items": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "$ref": "#/$defs/ObjectReference"
-                              }
-                            ]
+                            "type": "string"
                           }
                         },
                         "schema:identifier": {
@@ -2517,6 +2484,7 @@
                         "schema:url": {
                           "type": "string",
                           "format": "uri",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
                           "description": "Landing page URL for this instrument."
                         },
                         "schema:manufacturer": {
@@ -2559,10 +2527,10 @@
                           ]
                         },
                         "schema:category": {
-                          "description": "Instrument type classification(s) from a controlled vocabulary.",
+                          "description": "Instrument type classification(s) from a controlled vocabulary, each a string, an @id reference, a schema:DefinedTerm or an inline skos:Concept.",
                           "type": "array",
                           "items": {
-                            "$ref": "#/$defs/DefinedTerm"
+                            "$ref": "#/$defs/CdifConceptOrTermOrString"
                           }
                         },
                         "schema:owner": {
@@ -2615,9 +2583,9 @@
                         },
                         "schema:relatedLink": {
                           "type": "array",
-                          "description": "Links to related resources (manuals, datasheets, calibration records, related instruments), each naming how the target relates to the instrument. Uses the same linkRole block as cdifCore; before 2026-09-23 this property was a labeled link here and a LinkRole there.",
+                          "description": "Links to related resources (manuals, datasheets, calibration records, related instruments), each naming how the target relates to the instrument. Uses the same linkRole block as cdifCore.",
                           "items": {
-                            "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile (where it lived until 2026-09-23) so that more than one consumer can reuse it. While it was inline in cdifCore, schemaorgProperties/instrument could not reach it and defined schema:relatedLink as a labeled link instead -- the same property carrying two different shapes depending on which node held it.",
+                            "description": "A typed link, implemented as a schema.org LinkRole: schema:linkRelationship names how the target relates to the subject, and schema:target carries the EntryPoint actually being linked to.\nThis is the right shape when the relationship itself is the point -- \"this is the canonical version of\", \"this is the download endpoint for\". Where the value is simply a work at a URL, such as a license or a terms-of-service document, use schemaorgProperties/labeledLink instead: a licence is a work, not a role, and wrapping it in a Role forces every consumer through an indirection to reach the thing itself.\nDefined here as a block rather than inline in a profile so that more than one consumer can reuse it.",
                             "type": "object",
                             "properties": {
                               "@type": {
@@ -2634,32 +2602,12 @@
                                 "minItems": 1
                               },
                               "schema:linkRelationship": {
-                                "title": "CDIF Concept-or-Term-or-String",
-                                "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for.",
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "description": "A SKOS concept identified by URI, a schema:DefinedTerm, or an inline cdif:Concept. Shared shape used wherever a CDIF property carries either a controlled-vocabulary reference or an inline concept definition.",
-                                    "anyOf": [
-                                      {
-                                        "$ref": "#/$defs/ObjectReference",
-                                        "description": "reference to a skos concept for the data type"
-                                      },
-                                      {
-                                        "$ref": "#/$defs/DefinedTerm"
-                                      },
-                                      {
-                                        "$ref": "#/$defs/Concept"
-                                      }
-                                    ]
-                                  }
-                                ]
+                                "$ref": "#/$defs/CdifConceptOrTermOrString",
+                                "description": "How the target relates to the subject, as a controlled-vocabulary value or a plain string label. Required: a typed link whose relationship is unstated carries no more information than a bare URL, which is what schemaorgProperties/labeledLink is for."
                               },
                               "schema:target": {
                                 "type": "object",
-                                "description": "The entry point being linked to. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
+                                "description": "The entry point being linked to. It gives a schema:url, a schema:name, or both: a target that is known only by a description, such as a cited work with no web address, carries the name alone. Deliberately not sealed: real targets also carry schema:httpMethod, schema:urlTemplate, schema:contentType and domain-specific properties, and JSON-LD is open-world.",
                                 "properties": {
                                   "@type": {
                                     "default": [
@@ -2675,20 +2623,36 @@
                                     "minItems": 1
                                   },
                                   "schema:name": {
-                                    "type": "string"
+                                    "type": "string",
+                                    "minLength": 1
                                   },
                                   "schema:url": {
                                     "type": "string",
-                                    "format": "uri"
+                                    "format": "uri",
+                                    "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
                                   },
                                   "schema:encodingFormat": {
-                                    "type": "string",
-                                    "description": "registered MIME types are expected"
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "registered MIME types are expected; an array of strings"
                                   }
                                 },
                                 "required": [
-                                  "@type",
-                                  "schema:url"
+                                  "@type"
+                                ],
+                                "anyOf": [
+                                  {
+                                    "required": [
+                                      "schema:url"
+                                    ]
+                                  },
+                                  {
+                                    "required": [
+                                      "schema:name"
+                                    ]
+                                  }
                                 ]
                               }
                             },
@@ -2775,7 +2739,8 @@
                         },
                         "schema:url": {
                           "type": "string",
-                          "format": "uri"
+                          "format": "uri",
+                          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
                         }
                       },
                       "required": [

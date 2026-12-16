@@ -9,16 +9,15 @@ One folder per profile the server can validate. Each holds two files taken from
 | `rules.shacl` | generated there with `python tools/validate_shacl.py <profile> --emit-shapes rules.shacl` |
 | `conformance.json` | single levels only: `_sources/profiles/cdifProfile/<profile>/conformance.json`, copied unchanged. It holds the level's conformance address, which a single level's schema does not name |
 
-- **Pinned commit:** tag `snapshot-2026-12-08` = `c9478bec81` (2026-12-08). The form files in
+- **Pinned commit:** tag `snapshot-2026-12-16` = `c511b59018` (2026-12-16). The form files in
   `web/public/forms/` are pinned to the same tag. `rules.shacl` was regenerated at this tag with
   `pyshacl`/`PyYAML`; `schema.json` and `conformance.json` are the tag's files copied unchanged.
 - The profile's examples and failing test cases, from the same commit, are in
   `server/tests/fixtures/<profile>/` and are what the tests check the validator against.
 
-`cdifCore` was added on 20 November 2026 from the same commit. Its rules were generated from files
-taken out of that commit with Unix line endings; the `CoreDiscovery` rules were generated from a
-Windows checkout and hold `\r\n` inside their query text. Regenerated the same way, the two
-`CoreDiscovery` files have the same statements, so the difference is only in that white space.
+`cdifCore` was added on 20 November 2026. At the `snapshot-2026-12-16` refresh every profile's
+`rules.shacl` was regenerated the same way, with Unix (LF) line endings, so the earlier `\r\n`
+white-space difference in the `CoreDiscovery` rules is gone; all the `rules.shacl` files now use LF.
 
 The server compares the profiles to decide what a record claims: a record claims the profile with
 the fewest conformance addresses that has every field the record fills. Pin all profiles of **one
@@ -30,7 +29,7 @@ stays correct because a version's conformance addresses (`.../core/2.0`) never o
 ## CDIF 2.0 profiles
 
 `CoreDiscovery` and `cdifCore` are the two the submission form needs; the rest of the CDIF 2.0
-profiles are pinned here too, from the same `snapshot-2026-12-08` tag, so a harvested 2.0 record is
+profiles are pinned here too, from the same `snapshot-2026-12-16` tag, so a harvested 2.0 record is
 validated against the level its own catalog record declares (`validate.profile_for`), the same way
 1.1 records are.
 
