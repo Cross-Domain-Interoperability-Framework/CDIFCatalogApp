@@ -119,7 +119,7 @@
         ],
         "schema:name": "User Guide",
         "schema:url": "https://example.org/docs/ocean-temp-guide.pdf",
-        "schema:encodingFormat": "application/pdf"
+        "schema:encodingFormat": ["application/pdf"]
       }
     }
   ],
@@ -157,7 +157,7 @@
           "schema:Person"
         ],
         "schema:name": "Marchand, Jean-Pierre",
-        "schema:alternateName": "JP Marchand",
+        "schema:alternateName": ["JP Marchand"],
         "schema:description": "Principal investigator for ocean observation program",
         "schema:affiliation": {
           "@type": [
@@ -193,7 +193,7 @@
           "schema:Organization"
         ],
         "schema:name": "Ocean Data Repository",
-        "schema:alternateName": "ODR",
+        "schema:alternateName": ["ODR"],
         "schema:description": "International consortium for ocean data management",
         "schema:identifier": {
           "@id": "ex:odrRor",

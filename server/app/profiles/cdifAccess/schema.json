@@ -48,7 +48,7 @@
           "const": "http://www.opengis.net/ont/sf#"
         },
         "cdi": {
-          "const": "http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/"
+          "const": "http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/"
         },
         "cdif": {
           "const": "https://w3id.org/cdif/"
@@ -1035,7 +1035,7 @@
       ]
     },
     "Identifier": {
-      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier (review IG-1.5-schemaIdentifier).\n",
+      "description": "Properties for a schema.org identifier (schema:PropertyValue pattern).\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:Identifier / schema:PropertyValue is represented by a single attribute\nof that class type. This block is the schema:PropertyValue object: @type and\nschema:value or schema:url are required. A plain string is accepted only where\nthe using schema adds its own string branch, as cdifCore does for the\nDataset's schema:identifier.\n",
       "type": "object",
       "properties": {
         "@type": {
@@ -1066,6 +1066,7 @@
         "schema:url": {
           "type": "string",
           "format": "uri",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$",
           "description": "web-resolveable string for the identifier; host name part is location of a resolver that will return some representation for the given identifier value. E.g. https://doi.org/10.5066/F7VX0DMQ "
         }
       },
@@ -1085,6 +1086,198 @@
             {
               "required": [
                 "schema:url"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Organization": {
+      "type": "object",
+      "properties": {
+        "@id": {
+          "type": "string"
+        },
+        "@type": {
+          "description": "Must include schema:Organization. Other type tokens may sit beside it, for example a more specific kind of organization such as schema:FundingAgency, schema:Consortium or schema:ResearchOrganization; that kind may be given in schema:additionalType instead.",
+          "default": [
+            "schema:Organization"
+          ],
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "contains": {
+            "const": "schema:Organization"
+          },
+          "minItems": 1
+        },
+        "schema:additionalType": {
+          "type": "array",
+          "items": {
+            "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ObjectReference"
+              },
+              {
+                "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
+                "type": "object",
+                "properties": {
+                  "@type": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "contains": {
+                      "const": "schema:DefinedTerm"
+                    },
+                    "minItems": 1
+                  },
+                  "schema:name": {
+                    "type": "string",
+                    "description": "text label for the term that is useful to human user"
+                  },
+                  "schema:identifier": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/$defs/Identifier"
+                      }
+                    ]
+                  },
+                  "schema:inDefinedTermSet": {
+                    "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/$defs/ObjectReference"
+                      }
+                    ]
+                  },
+                  "schema:termCode": {
+                    "type": "string",
+                    "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
+                  },
+                  "schema:about": {
+                    "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "$ref": "#/$defs/ObjectReference"
+                      }
+                    ]
+                  }
+                },
+                "allOf": [
+                  {
+                    "required": [
+                      "@type"
+                    ]
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "schema:name"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "schema:identifier"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "schema:termCode"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/Concept"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "@id"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "schema:name": {
+          "type": "string",
+          "description": "string label for organization that is meaningful for human users"
+        },
+        "schema:alternateName": {
+          "description": "other labels by which the organization might be known, as an array of strings.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "schema:description": {
+          "type": "string",
+          "description": "additional information about the agent or their relation to the described resource"
+        },
+        "schema:identifier": {
+          "description": "identifier for organization",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Identifier"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "schema:sameAs": {
+          "type": "array",
+          "description": "other identifiers for the organization",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/ObjectReference"
+              }
+            ]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "required": [
+            "@type"
+          ]
+        },
+        {
+          "anyOf": [
+            {
+              "required": [
+                "schema:name"
+              ]
+            },
+            {
+              "required": [
+                "schema:identifier"
               ]
             }
           ]
@@ -1374,7 +1567,7 @@
           },
           "anyOf": [
             {
-              "description": "Typed odrl:Party, schema:Person or schema:Organization. ODRL declares odrl:Party a subclass of schema:Person or schema:Organization (among FOAF and vCard classes), and gives odrl:assigner and odrl:assignee the range odrl:Party, so a schema.org-typed node in those roles is an odrl:Party without saying so. A schema:Person is validated by the person block and a schema:Organization by the organization block. A person may also carry odrl:Party; an organization may not, because the organization block only accepts schema.org organization types in @type.",
+              "description": "Typed odrl:Party, schema:Person or schema:Organization. ODRL declares odrl:Party a subclass of schema:Person or schema:Organization (among FOAF and vCard classes), and gives odrl:assigner and odrl:assignee the range odrl:Party, so a schema.org-typed node in those roles is an odrl:Party without saying so. A schema:Person is validated by the person block and a schema:Organization by the organization block. A person or an organization may also carry odrl:Party.",
               "type": "object",
               "properties": {
                 "@type": {
@@ -1469,233 +1662,29 @@
                         ]
                       },
                       "schema:alternateName": {
-                        "description": "other labels by which the person might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
+                        "description": "other labels by which the person might be known, as an array of strings.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "schema:affiliation": {
+                        "description": "if affiliation is present, value must be a schema:Organization, or an array of schema:Organization.",
                         "anyOf": [
                           {
-                            "type": "string"
+                            "$ref": "#/$defs/Organization"
                           },
                           {
                             "type": "array",
                             "items": {
-                              "type": "string"
+                              "$ref": "#/$defs/Organization"
                             }
                           }
                         ]
                       },
-                      "schema:affiliation": {
-                        "type": "object",
-                        "properties": {
-                          "@id": {
-                            "type": "string"
-                          },
-                          "@type": {
-                            "default": [
-                              "schema:Organization"
-                            ],
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "enum": [
-                                "schema:Organization",
-                                "schema:FundingAgency",
-                                "schema:Consortium",
-                                "schema:Corporation",
-                                "schema:EducationalOrganization",
-                                "schema:FundingScheme",
-                                "schema:GovernmentOrganization",
-                                "schema:NGO",
-                                "schema:Project",
-                                "schema:ResearchOrganization"
-                              ]
-                            },
-                            "contains": {
-                              "const": "schema:Organization"
-                            },
-                            "minItems": 1
-                          },
-                          "schema:additionalType": {
-                            "type": "array",
-                            "items": {
-                              "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "$ref": "#/$defs/ObjectReference"
-                                },
-                                {
-                                  "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
-                                  "type": "object",
-                                  "properties": {
-                                    "@type": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "string"
-                                      },
-                                      "contains": {
-                                        "const": "schema:DefinedTerm"
-                                      },
-                                      "minItems": 1
-                                    },
-                                    "schema:name": {
-                                      "type": "string",
-                                      "description": "text label for the term that is useful to human user"
-                                    },
-                                    "schema:identifier": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "$ref": "#/$defs/Identifier"
-                                        }
-                                      ]
-                                    },
-                                    "schema:inDefinedTermSet": {
-                                      "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "$ref": "#/$defs/ObjectReference"
-                                        }
-                                      ]
-                                    },
-                                    "schema:termCode": {
-                                      "type": "string",
-                                      "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
-                                    },
-                                    "schema:about": {
-                                      "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
-                                      "anyOf": [
-                                        {
-                                          "type": "string"
-                                        },
-                                        {
-                                          "$ref": "#/$defs/ObjectReference"
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  "allOf": [
-                                    {
-                                      "required": [
-                                        "@type"
-                                      ]
-                                    },
-                                    {
-                                      "anyOf": [
-                                        {
-                                          "required": [
-                                            "schema:name"
-                                          ]
-                                        },
-                                        {
-                                          "required": [
-                                            "schema:identifier"
-                                          ]
-                                        },
-                                        {
-                                          "required": [
-                                            "schema:termCode"
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  ]
-                                },
-                                {
-                                  "allOf": [
-                                    {
-                                      "$ref": "#/$defs/Concept"
-                                    },
-                                    {
-                                      "type": "object",
-                                      "required": [
-                                        "@id"
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            }
-                          },
-                          "schema:name": {
-                            "type": "string",
-                            "description": "string label for organization that is meaningful for human users"
-                          },
-                          "schema:alternateName": {
-                            "description": "other labels by which the organization might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              }
-                            ]
-                          },
-                          "schema:description": {
-                            "type": "string",
-                            "description": "additional information about the agent or their relation to the described resource"
-                          },
-                          "schema:identifier": {
-                            "description": "identifier for organization",
-                            "anyOf": [
-                              {
-                                "$ref": "#/$defs/Identifier"
-                              },
-                              {
-                                "type": "string"
-                              }
-                            ]
-                          },
-                          "schema:sameAs": {
-                            "type": "array",
-                            "description": "other identifiers for the organization",
-                            "items": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "$ref": "#/$defs/ObjectReference"
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        "allOf": [
-                          {
-                            "required": [
-                              "@type"
-                            ]
-                          },
-                          {
-                            "anyOf": [
-                              {
-                                "required": [
-                                  "schema:name"
-                                ]
-                              },
-                              {
-                                "required": [
-                                  "schema:identifier"
-                                ]
-                              }
-                            ]
-                          }
-                        ],
-                        "description": "if affiliation is present, value must be a schema:Organization."
-                      },
                       "schema:contactPoint": {
                         "type": "object",
-                        "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so requiring email made such records invalid.",
+                        "description": "An email address or a contact web page (a form, an issue tracker), or both; at least one is required. Schema.org also allows telephone and postal contacts. A URL-only contact is ordinary in DCAT (a vcard:Kind with only vcard:hasURL), so email is not required.",
                         "properties": {
                           "@type": {
                             "default": [
@@ -1716,7 +1705,8 @@
                           },
                           "schema:url": {
                             "type": "string",
-                            "format": "uri"
+                            "format": "uri",
+                            "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]*:[^\\s]*$"
                           }
                         },
                         "required": [
@@ -1784,214 +1774,7 @@
                     }
                   },
                   "then": {
-                    "type": "object",
-                    "properties": {
-                      "@id": {
-                        "type": "string"
-                      },
-                      "@type": {
-                        "default": [
-                          "schema:Organization"
-                        ],
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "schema:Organization",
-                            "schema:FundingAgency",
-                            "schema:Consortium",
-                            "schema:Corporation",
-                            "schema:EducationalOrganization",
-                            "schema:FundingScheme",
-                            "schema:GovernmentOrganization",
-                            "schema:NGO",
-                            "schema:Project",
-                            "schema:ResearchOrganization"
-                          ]
-                        },
-                        "contains": {
-                          "const": "schema:Organization"
-                        },
-                        "minItems": 1
-                      },
-                      "schema:additionalType": {
-                        "type": "array",
-                        "items": {
-                          "description": "A schema:additionalType value. As the union above, except that an inline skos:Concept must have an @id, matching the SHACL rule on schema:additionalType.",
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "$ref": "#/$defs/ObjectReference"
-                            },
-                            {
-                              "description": "schema.org Defined Term schema.\n\n**Union-type policy:** In CDIF profile UML models an attribute typed as\nschema:DefinedTerm is represented by a single attribute of that class type.\nThe JSON Schema implementation permits the property value to be EITHER a\nplain string (interpreted as schema:name or schema:termCode in the default\nvocabulary) OR a full schema:DefinedTerm object (with explicit @type, name,\nidentifier, termCode, inDefinedTermSet). Consumers should accept either form.\n\nNote that this differs from the cdif Concept policy: a Concept (skos:Concept)\nin CDIF profiles MUST be a controlled-vocabulary entry (object form or\n@id-reference) — plain strings are not permitted for Concept-typed values\nbecause vocabulary identity cannot be recovered from an unscoped label.\n",
-                              "type": "object",
-                              "properties": {
-                                "@type": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string"
-                                  },
-                                  "contains": {
-                                    "const": "schema:DefinedTerm"
-                                  },
-                                  "minItems": 1
-                                },
-                                "schema:name": {
-                                  "type": "string",
-                                  "description": "text label for the term that is useful to human user"
-                                },
-                                "schema:identifier": {
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "$ref": "#/$defs/Identifier"
-                                    }
-                                  ]
-                                },
-                                "schema:inDefinedTermSet": {
-                                  "description": "The controlled vocabulary responsible for this keyword, as EITHER a plain URI string identifying the vocabulary, OR an object reference ({\"@id\": \"<uri>\"}) to a vocabulary defined elsewhere in the document. Both forms are already in use across CDIF profiles and downstream ADA building blocks; permitting only the string form made the object form - the natural JSON-LD spelling of a reference - invalid, while this class's own union-type policy above explicitly anticipates both.",
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "$ref": "#/$defs/ObjectReference"
-                                    }
-                                  ]
-                                },
-                                "schema:termCode": {
-                                  "type": "string",
-                                  "description": "A representative code for this keyword in the controlled vocabulary. Analogous to skos:Notation"
-                                },
-                                "schema:about": {
-                                  "description": "What this term is about, or the part it plays in the record, as EITHER a plain string OR an object reference ({\"@id\": \"<uri>\"}). schema.org lists schema:DefinedTerm in the domain of schema:about. In CDIF records it marks where a keyword came from when that is not the dataset's own description: for example 'DCATtheme' for a keyword taken from dcat:theme, or 'portal level value' for one that describes the source portal and not the dataset.",
-                                  "anyOf": [
-                                    {
-                                      "type": "string"
-                                    },
-                                    {
-                                      "$ref": "#/$defs/ObjectReference"
-                                    }
-                                  ]
-                                }
-                              },
-                              "allOf": [
-                                {
-                                  "required": [
-                                    "@type"
-                                  ]
-                                },
-                                {
-                                  "anyOf": [
-                                    {
-                                      "required": [
-                                        "schema:name"
-                                      ]
-                                    },
-                                    {
-                                      "required": [
-                                        "schema:identifier"
-                                      ]
-                                    },
-                                    {
-                                      "required": [
-                                        "schema:termCode"
-                                      ]
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            {
-                              "allOf": [
-                                {
-                                  "$ref": "#/$defs/Concept"
-                                },
-                                {
-                                  "type": "object",
-                                  "required": [
-                                    "@id"
-                                  ]
-                                }
-                              ]
-                            }
-                          ]
-                        }
-                      },
-                      "schema:name": {
-                        "type": "string",
-                        "description": "string label for organization that is meaningful for human users"
-                      },
-                      "schema:alternateName": {
-                        "description": "other labels by which the organization might be known. A list when there are several; a single label may be a plain string, as JSON-LD framing writes a one-item list.",
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          }
-                        ]
-                      },
-                      "schema:description": {
-                        "type": "string",
-                        "description": "additional information about the agent or their relation to the described resource"
-                      },
-                      "schema:identifier": {
-                        "description": "identifier for organization",
-                        "anyOf": [
-                          {
-                            "$ref": "#/$defs/Identifier"
-                          },
-                          {
-                            "type": "string"
-                          }
-                        ]
-                      },
-                      "schema:sameAs": {
-                        "type": "array",
-                        "description": "other identifiers for the organization",
-                        "items": {
-                          "anyOf": [
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "$ref": "#/$defs/ObjectReference"
-                            }
-                          ]
-                        }
-                      }
-                    },
-                    "allOf": [
-                      {
-                        "required": [
-                          "@type"
-                        ]
-                      },
-                      {
-                        "anyOf": [
-                          {
-                            "required": [
-                              "schema:name"
-                            ]
-                          },
-                          {
-                            "required": [
-                              "schema:identifier"
-                            ]
-                          }
-                        ]
-                      }
-                    ]
+                    "$ref": "#/$defs/Organization"
                   }
                 }
               ]

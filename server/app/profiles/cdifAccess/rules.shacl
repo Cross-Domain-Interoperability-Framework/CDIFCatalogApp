@@ -49,7 +49,14 @@ cdifd:CDIFAccessDatasetShape a sh:NodeShape ;
                 ?this schema:additionalType ?at .
                 FILTER( ?at = <http://www.w3.org/ns/dcat#CatalogRecord> )
               }
-              # Not a member dataset of a collection: cdifCore's CDIFCollectionMemberShape
+              # Not a file inside a download bundle, at any depth: below a
+              # schema:distribution or a schema:DataDownload through schema:hasPart
+              # (as cdifCore's CDIFDatasetMandatoryShape).
+              FILTER NOT EXISTS {
+                ?bundle schema:hasPart+ ?this .
+                { ?dsd schema:distribution ?bundle } UNION { ?bundle a schema:DataDownload }
+              }
+              # Not a member dataset of a collection: cdifManifest's CDIFCollectionMemberShape
               # states what a member needs.
               FILTER NOT EXISTS {
                 ?coll schema:hasPart ?this .

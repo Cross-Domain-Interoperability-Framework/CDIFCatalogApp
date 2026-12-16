@@ -45,7 +45,7 @@
         "schema:Person"
       ],
       "schema:name": "Goodge, Alice",
-      "schema:alternateName": "Metadata curator",
+      "schema:alternateName": ["Metadata curator"],
       "schema:contactPoint": {
         "@id": "ex:aContactPoint",
         "@type": [

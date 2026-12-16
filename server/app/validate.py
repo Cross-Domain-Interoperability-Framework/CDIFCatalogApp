@@ -358,8 +358,8 @@ def schema_findings(spec: dict, record: dict) -> list[dict]:
             continue
         for leaf in _best_leaves(error):
             path, message = _say(leaf)
-            key = (tuple(path), message)
-            if key in seen:
+            key = tuple(path)  # one finding per field: a value that fails two constraints
+            if key in seen:    # (e.g. a format and a pattern on the same URL) is one problem
                 continue
             seen.add(key)
             out.append({"severity": "violation", "source": "schema", "path": path, "message": message})

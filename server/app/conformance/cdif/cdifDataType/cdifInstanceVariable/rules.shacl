@@ -6,22 +6,21 @@
 @prefix skos:        <http://www.w3.org/2004/02/skos/core#> .
 @prefix owl:        <http://www.w3.org/2002/07/owl#> .
 @prefix cdifd:      <https://cdif.org/validation/0.1/shacl#> .
-@prefix cdi:        <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>.
+@prefix cdi:        <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>.
 @prefix cdif:       <https://w3id.org/cdif/> .
 @prefix xas:        <https://w3id.org/cdif/xas/>.
 
 # The propertyID, name and description checks on a variable live in
 # variableMeasured/rules.shacl (cdifd:CDIFVariableMeasuredShape), whose target also
 # selects cdi:InstanceVariable nodes. This block $refs variableMeasured, so its bundle
-# always carries that shape. Until 2026-12-01 a CDIFInstanceVariableShape here
-# repeated them, so every finding was reported twice (review SH-3.4).
+# always carries that shape.
 
 cdifd:QualifiesRequiredForAttributeShape
     a sh:NodeShape ;
     sh:target [
         a sh:SPARQLTarget ;
         sh:select """
-            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             PREFIX schema: <http://schema.org/>
             SELECT DISTINCT ?this
@@ -57,7 +56,7 @@ cdifd:QualifiesCoherenceShape
     sh:target [
         a sh:SPARQLTarget ;
         sh:select """
-            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             PREFIX schema: <http://schema.org/>
             SELECT DISTINCT ?this
@@ -69,7 +68,7 @@ cdifd:QualifiesCoherenceShape
     sh:sparql [
         a sh:SPARQLConstraint ;
         sh:select """
-            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             PREFIX schema: <http://schema.org/>
             SELECT $this (cdif:qualifies AS ?path) (?target AS ?value)
@@ -89,7 +88,7 @@ cdifd:QualifiesNotAllowedWithoutAttributeShape
     sh:target [
         a sh:SPARQLTarget ;
         sh:select """
-            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             PREFIX schema: <http://schema.org/>
             SELECT DISTINCT ?this
@@ -120,28 +119,22 @@ cdifd:CDIFxasInstanceVariableShape
 	  [sh:datatype xsd:string;  
          sh:minLength 1 ]
 	  # An inline skos:Concept, which cdifConceptOrTermOrString permits; the skosConcept
-	  # shapes check the concept itself. Until 2026-12-02 only one identified by an @id
-	  # passed (through the IRI branch), and a blank-node concept drew a Warning the
-	  # JSON Schema did not raise (review SH-2.4-pdtConcept).
+	  # shapes check the concept itself.
 	  [sh:class skos:Concept ]
-	  # Any schema:DefinedTerm (review SH-1.7-pdt). Until 2026-12-02 this branch
-	  # also demanded a schema:identifier, while cdifConceptOrTermOrString accepts a
-	  # DefinedTerm identified by a name, an identifier or a termCode.
+	  # Any schema:DefinedTerm: cdifConceptOrTermOrString accepts a DefinedTerm
+	  # identified by a name, an identifier or a termCode.
 	  [sh:class schema:DefinedTerm ]
    );
    sh:severity sh:Warning ;
    sh:message "a cdif:physicalDataType must be an IRI, a non-empty string, a skos:Concept, or a schema:DefinedTerm." ;
 ] ;
-  # Presence and value are separate property shapes so the two failures no
-  # longer share one message: until 2026-11-06 a single shape carried
-  # sh:minCount 1 and the sh:or together with "a physical data type should be
-  # provided", so `"date"` -- which fell short of the string branch's
-  # sh:minLength 5 -- was reported as a MISSING property, sending every reader
-  # looking for an absent key. The floor is now 1; the schema types this
-  # property as cdifConceptOrTermOrString, whose string branch carries no
-  # length constraint at all, so 5 was a SHACL-only invention. A vocabulary
-  # check belongs in an sh:in listing the accepted tokens, not in a length.
-  # Optional but recommended: absence is a Warning, never a Violation.
+  # Presence and value are separate property shapes so that each failure has
+  # its own message: a value that is present but malformed is not reported as
+  # a missing property. The string floor is 1; the schema types this property
+  # as cdifConceptOrTermOrString, whose string branch carries no length
+  # constraint. A vocabulary check belongs in an sh:in listing the accepted
+  # tokens, not in a length. Optional but recommended: absence is a Warning,
+  # never a Violation.
   sh:property [
    sh:path cdif:physicalDataType;
    sh:minCount 1 ;
@@ -162,7 +155,7 @@ cdifd:InstanceVariableRepresentedVariableExclusivityShape
     sh:target [
         a sh:SPARQLTarget ;
         sh:select """
-            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.0/RDF/>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
             PREFIX cdif: <https://w3id.org/cdif/>
             SELECT DISTINCT ?this
             WHERE {
@@ -191,3 +184,36 @@ cdifd:InstanceVariableRepresentedVariableExclusivityShape
         sh:message "cdif:definition is a RepresentedVariable property; when cdif:isDefinedByRepresentedVariable is set it must not be duplicated on the InstanceVariable." ]
     .
 
+
+# The RepresentedVariable an InstanceVariable instantiates must BE a RepresentedVariable.
+# The JSON Schema can only say "a sealed {@id} reference" (objectReference), so a link to
+# another InstanceVariable, a Concept or a component is invisible to it. This checks the
+# type the target carries IN THE SAME GRAPH.
+#   - Scoped by the SOURCE node's type (sh:targetClass cdi:InstanceVariable), not by the
+#     property: a cdi:DimensionComponent / MeasureComponent / ... uses the SAME property name
+#     (cdifDataStructureComponent) and legitimately names an InstanceVariable there, so a
+#     sh:targetObjectsOf target would condemn every component.
+#   - Only a target that has at least one rdf:type and none of them cdi:RepresentedVariable
+#     is reported. A bare {"@id": ...} reference to a RepresentedVariable defined elsewhere
+#     carries no type triple here, and SHACL cannot dereference it; that case says nothing,
+#     so the rule can only catch a mistake the record itself makes visible.
+#   - sh:Warning, as the first activation of a rule that has never run; sh:severity belongs
+#     on the NodeShape because it is ignored inside an sh:sparql constraint.
+cdifd:InstanceVariableDefinedByRepresentedVariableTypeShape
+    a sh:NodeShape ;
+    sh:targetClass cdi:InstanceVariable ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        a sh:SPARQLConstraint ;
+        sh:message "cdif:isDefinedByRepresentedVariable on a cdi:InstanceVariable must point to a cdi:RepresentedVariable; the target is typed otherwise (for example as another cdi:InstanceVariable)." ;
+        sh:select """
+            PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+            PREFIX cdi: <http://ddialliance.org/Specification/DDI-CDI/1.1/RDF/>
+            PREFIX cdif: <https://w3id.org/cdif/>
+            SELECT $this ?value
+            WHERE {
+                $this cdif:isDefinedByRepresentedVariable ?value .
+                ?value rdf:type ?someType .
+                FILTER NOT EXISTS { ?value rdf:type cdi:RepresentedVariable }
+            }""" ;
+    ] .
