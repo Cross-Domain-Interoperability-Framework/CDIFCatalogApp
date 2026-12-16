@@ -12,7 +12,8 @@ that once, for every converter alike, with the same code they would have used:
 Which profiles it looks for is set in app/profile-sources.yaml. Called from here it reads its
 rule files from this repository, not from GitHub.
 
-Not connected yet, though a converter exists: SDMX (one dataflow out of a structure message).
+Not connected yet, though a converter exists: CKAN (one package; it also needs the portal host)
+and OHDSI (a GitHub folder of data-source files).
 """
 import importlib.util
 import json
@@ -245,6 +246,23 @@ def niaid(content: str) -> dict:
     return _record(module.convert_record(json.loads(content)))
 
 
+def sdmx(content: str, url: str | None) -> dict:
+    """One dataflow of an SDMX-ML 2.1 structure message. The harvester fetches each dataflow with
+    its data structure, concept schemes and codelists (references=all&detail=referencepartial), so
+    the message holds one dataflow. The converter needs the SDMX-REST root the message came from,
+    for the record's addresses; it is the part of the record's own URL before `dataflow/`."""
+    module = _script("SDMX/sdmx_to_cdif.py")
+    root = module.etree.fromstring(content.encode("utf-8"), module.PARSER)
+    if not module.is_structure_message(root):
+        raise HarvestError("Not an SDMX-ML 2.1 structure message.")
+    flows = module.dataflows(root)
+    if len(flows) != 1:
+        raise HarvestError(f"The message holds {len(flows)} dataflows; one per record is expected.")
+    endpoint = (url or "").split("dataflow/")[0] or None
+    return _record(module.convert_sdmx_to_cdif(
+        flows[0], module.Message(root), endpoint=endpoint, has_data=True, partial=True, detect=False))
+
+
 def _dcat(content: str, form: str) -> dict:
     """One DCAT dataset. The converter's rules match prefixed names (`dcterms:title`), so the
     document is read as a graph and written again in the converter's own prefixes first. A
@@ -305,8 +323,9 @@ CONNECTED = {
     "dcat-turtle": dcat_turtle,
     "socrata": socrata,
     "niaid-json": niaid,
+    "sdmx-ml": sdmx,
 }
 
 # Converters that need the record's own address as well as its content, because the content does
 # not carry it. `convert.to_cdif` passes the URL to these and the content alone to the rest.
-NEEDS_SOURCE = {"socrata"}
+NEEDS_SOURCE = {"socrata", "sdmx-ml"}

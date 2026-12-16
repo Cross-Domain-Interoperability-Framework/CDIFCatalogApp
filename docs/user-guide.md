@@ -257,6 +257,12 @@ Today the catalog harvests these kinds of source. You must be signed in as an ad
   optional settings, and the `limit` (1,000 by default) caps how many records a run takes. Some
   of the portal's records do not yet meet the catalog's rules and are kept without being
   published, the same as any other record that falls short.
+- An **SDMX structure API** is the interface statistical agencies such as the BIS, the ECB and
+  the ABS publish their data through. Give the address of its SDMX-REST service (for the BIS,
+  `https://stats.bis.org/api/v1/`). The catalog lists the service's dataflows and takes each as
+  one record, describing its variables and the data download. An optional setting narrows the
+  list to one agency, and the `limit` caps a run. As with NIAID, records that do not meet the
+  catalog's rules are kept without being published.
 
 **The quick way** is the harvest page: sign in, then choose "Harvest records" on the catalog's
 first page. Give the source a name and the web address of the source, choose its kind, and

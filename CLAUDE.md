@@ -14,7 +14,7 @@ This file covers only the commands and the traps.
 
 An early prototype. Built: the `CoreDiscovery` submission form (draft saving, ORCID/ROR pickers,
 DOI pre-fill, server validation with a report, submit, plain-language wording); harvesting from
-web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues, Socrata open-data portals and the NIAID Data Discovery Portal, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
+web folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues, Socrata open-data portals, the NIAID Data Discovery Portal and SDMX structure APIs, and from uploaded files, with a worker; reprocessing a source's stored records against the installed profiles without re-fetching; the DCAT catalog feed; record addresses with content negotiation; and
 label-based access; and sign-in with ORCID, with an admin-only harvest API; and drafts owned by
 the signed-in user; a landing page, a search page (ranked word search, facets over source,
 publisher, profile, keyword and kind, a date-range filter and a map to search by area), a sitemap
@@ -277,6 +277,20 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   the pinned core/discovery SHACL (Project Tycho records, say, are kept `invalid`); well-formed
   ones (`NIAID/niaidExamples/`) publish, and a `reprocess` republishes the rest once the pinned
   profiles or the converter move.
+- **The SDMX harvester lists dataflows and fetches each with its structure.** Give the source's
+  address as the SDMX-REST root (`https://stats.bis.org/api/v1/`). `gather` lists with
+  `dataflow/{agency}/all/latest` (agency defaults to `all`); `fetch` asks
+  `dataflow/{agency}/{id}/{version}?references=all&detail=referencepartial`, which is the one
+  dataflow plus its DSD, concept schemes and the used codes, and that message is one record.
+  Both requests send `Accept: application/vnd.sdmx.structure+xml;version=2.1` (SDMX-ML 2.1). **The
+  converter needs the SDMX-REST root** for the record's addresses, and the message does not carry
+  it: `sdmx` is in `converters.NEEDS_SOURCE`, and the wrapper takes the root as the part of the
+  record's own URL before `dataflow/` (so reprocess, which passes the stored identifier, recovers
+  it too). `convert_sdmx_to_cdif` is called with `has_data=True` and `partial=True`; a
+  structure-only registry (no data) and the SDMX 2.0 REST path style (e.g. the Global Registry)
+  are not handled yet. Records that do not meet the pinned core/discovery SHACL are kept
+  `invalid`, as with NIAID. Only the 2.1 REST pattern (`dataflow/all/all/latest`) is used; it
+  works for BIS, ECB, ABS and the like.
 - **Uploaded files are a source of type `upload` with no address.** `POST /api/harvest/uploads`
   keeps the files in the `uploads` table and queues a run; `upload.UploadHarvester` reads them
   from the database with a connection of its own, the one harvester that does not use the HTTP
@@ -298,8 +312,10 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   and a record with no address fails the profile.
 - **A CKAN harvester is not built.** The `converters` repository has a CKAN converter since the
   pin moved to `58fd83c`; it is not connected, and it wants the portal's host as well as the
-  package, which converters here are not given. A CKAN portal that offers `/catalog.ttl` can be
-  harvested today as a DCAT catalogue.
+  package, which converters here are not given. `detect`'s `ckan-json` names that converter
+  (`CKAN/ckan_to_cdif.py`), so a harvested CKAN package is reported as "a converter exists but is
+  not connected" and kept, rather than as having no converter. A CKAN portal that offers
+  `/catalog.ttl` can be harvested today as a DCAT catalogue.
 - **`robots.txt` is obeyed by wrapping the HTTP client (`robots.Polite`), so a harvester must use
   the client it is given** and not open its own. A closed address raises `Disallowed`; a
   harvester walking a source catches it and skips that address. Only a closed starting point
