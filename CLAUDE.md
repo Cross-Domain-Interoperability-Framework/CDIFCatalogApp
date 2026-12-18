@@ -116,11 +116,14 @@ show without a rebuild. A new Python dependency needs the image rebuilt.
   search field is `family-name`; `family-names` (a result field) makes ORCID answer 500, and a
   test asserting the wrong one passed. After changing a registry query, call the live endpoint.
 - **The schema and the SHACL rules report the same problem twice, and SHACL results carry no list
-  positions.** `validate._merge` keeps one finding per problem; `_field_named_in` guesses a field
-  from a rule's wording when the rule names none. Both are heuristics: when the pinned files are
-  refreshed, print the report for a blank and a filled form and read it.
-- **Three files must follow the pinned files.** `server/app/messages/CoreDiscovery.json` needs an
-  entry for every rule message, and `server/app/mappings/cdif-to-dcat.tsv` a row for every profile
+  positions.** `validate._merge` keeps one finding per problem; `schema_findings` keeps one per
+  field, so a value that breaks two constraints at the same path (a `format` and the URI `pattern`,
+  say) reports once, not twice; `_field_named_in` guesses a field from a rule's wording when the
+  rule names none. All heuristics: when the pinned files are refreshed, print the report for a
+  blank and a filled form and read it.
+- **Three files must follow the pinned files.** `server/app/messages/<profile>.json` (one per
+  installed profile) needs an entry for every rule message of that profile, and
+  `server/app/mappings/cdif-to-dcat.tsv` a row for every profile
   property; a test fails for each when they fall behind. `web/src/wording/CoreDiscovery.json`
   needs an entry for every control in the layout, which nothing tests, so compare the two by hand
   after a refresh.

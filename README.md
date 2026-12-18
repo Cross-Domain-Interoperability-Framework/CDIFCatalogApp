@@ -26,17 +26,24 @@ What works today:
   rules, lists what it found in plain words with a link to each field, and accepts a submission
   only when nothing is left that must be fixed. Every field has a plain-language label and a line
   of help, and the rules' messages are rewritten in plain words.
-- **Harvesting from web folders:** register a folder of metadata files, run it by hand or on a
-  schedule, and read what each run added, updated, skipped, withdrew or could not import. Each
-  file's format is recognised from its content. CDIF JSON-LD is taken in and checked against the
-  profiles it declares. ISO 19139, ISO 19115-2, ISO 19115-3 and DDI-CDI XML are converted to CDIF
-  by the CDIF converters and published when the result passes. Other formats are kept as
-  received and reported. The harvester obeys each site's `robots.txt`.
+- **Harvesting:** register a source — a web folder, a GitHub repository folder, a sitemap, a CSW,
+  OAI-PMH, STAC or DCAT catalogue, a Socrata open-data portal, the NIAID Data Discovery Portal, an
+  SDMX structure API, or a batch of uploaded files — run it by hand or on a schedule, and read what
+  each run added, updated, skipped, withdrew or could not import. Each file's format is recognised
+  from its content. CDIF JSON-LD is taken in and checked against the profiles it declares. ISO
+  19139/19115, DDI, DataCite, schema.org and the other connected formats are converted to CDIF by
+  the CDIF converters and published when the result passes. Other formats are kept as received and
+  reported. A web harvester obeys each site's `robots.txt`.
 - **Reprocessing:** a record's routing — which profile it is checked against — is worked out when
   it is harvested, so adding or changing a profile does not reach records already stored. One
   action re-checks a source's stored records against the profiles installed now, from the text
   already held, fetching nothing: it can re-route a record, publish one that could not be checked
   before, or unpublish one a stricter profile now rejects.
+- **Search:** a ranked word search over published records (title, keywords, creators, variable
+  names and description), with facets over source, publisher, profile, keyword and kind, a
+  date-range filter, and a map to find and show records by the area they cover.
+- **A sitemap of our own records:** every published record's address and last-changed date, as a
+  sitemap index with paged children, so other catalogs fetch only what changed.
 - **DCAT catalog feed:** published records as DCAT-AP 3 or GeoDCAT-AP 3, in Turtle, JSON-LD or
   RDF/XML, paged the way CKAN's DCAT harvester expects.
 - **Record addresses:** each published record answers as a web page, CDIF JSON-LD, or DCAT-AP 3 in
@@ -47,10 +54,10 @@ What works today:
 - **Sign-in with ORCID:** the catalog stores no passwords. Admins are named by ORCID iD in a
   setting, and only admins can use the harvest API.
 
-What does not exist yet: harvesters for anything but web
-folders, GitHub repository folders, sitemaps, CSW catalogues, OAI-PMH repositories, STAC catalogues, DCAT catalogues, Socrata open-data portals, the NIAID Data Discovery Portal and SDMX structure APIs, converters for the formats with none (see `docs/design.md`), search, CSW, OGC API Records, a sitemap of the catalog's own records, and any
-review step after submission. A submitted record is not published: only harvested records appear
-in the feed. See [Intended scope](#intended-scope).
+What does not exist yet: a CKAN harvester, converters for the formats with none (see
+`docs/design.md`), serving CSW and OGC API Records, a geologic-age search range, and any review
+step after submission. A submitted record is not published: only harvested records appear in the
+feed. See [Intended scope](#intended-scope).
 
 ## Run it
 
@@ -148,6 +155,9 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `app/harvest/oai.py` | The OAI-PMH harvester: asks a repository for its record identifiers a batch at a time, then for each record by its identifier, and takes the record out of the response's wrapper. |
 | `app/harvest/sitemap.py` | The sitemap harvester: reads a sitemap (or an index of them, compressed or not) for each page's address and date, and takes the JSON-LD embedded in a page as its metadata. |
 | `app/harvest/stac.py` | The STAC harvester: takes each collection of a STAC service, of a list of collections, or of a catalogue file followed through its child links. Items are not harvested. |
+| `app/harvest/socrata.py` | The Socrata harvester: lists a portal with the Discovery API and fetches each dataset's view. The converter is given the portal host, which a view does not carry. |
+| `app/harvest/niaid.py` | The NIAID Data Discovery Portal harvester: scrolls the BioThings `/query` API for dataset ids, then fetches each record by its `_id`. |
+| `app/harvest/sdmx.py` | The SDMX harvester: lists an SDMX-REST registry's dataflows, then fetches each with its structure (DSD, concept schemes and used codes) as one record. |
 | `app/harvest/upload.py` | Uploaded files: kept in the `uploads` table and read from there by a run, so they are converted, checked and stored like harvested ones. |
 | `app/harvest/waf.py` | The web folder harvester. It reads a listing page for its links and asks each file for its own modified date. |
 | `app/harvest/run.py` | Runs one job: compares the source with what is stored, records each record's outcome, and writes errors as rows. Also scheduling and time-outs. |
@@ -156,18 +166,18 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `app/dcat.py` | CDIF records as DCAT-AP 3 and GeoDCAT-AP 3. |
 | `app/mappings/cdif-to-dcat.tsv` | Which CDIF property becomes which DCAT property, and which are lost. |
 | `app/outbound.py` | `/catalog.{ttl,jsonld,xml}`, `/records/{id}` and `/sitemap.xml`: the catalog feed, the record address, and the sitemap of our own records. |
-| `app/messages/CoreDiscovery.json` | Each rule message from the profile's SHACL rules, rewritten in plain words. |
+| `app/messages/<profile>.json` | One per installed profile: every rule message from that profile's SHACL rules, rewritten in plain words. |
 | `app/lookup.py` | `/api/lookup/…`: searches ROR and ORCID, reads a DOI from DataCite or Crossref, and maps each answer to the shapes the form uses. |
 | `app/validate.py` | `/api/validate`: completes a form document into a record, checks it against the schema and the rules, and turns the results into findings that each name a field. |
-| `app/profiles/<profile>/schema.json` | A profile's JSON Schema, copied from metadataBuildingBlocks. Two are held: `CoreDiscovery` and the core level alone, `cdifCore`. |
+| `app/profiles/<profile>/schema.json` | A profile's JSON Schema, copied from metadataBuildingBlocks. The CDIF 2.0 profiles are held — the composites `CoreDiscovery`, `cdifComplete`, `cdifNIAID` and `xasDocument`, and the single levels `cdifCore`, `cdifDiscovery`, `cdifAccess`, `cdifManifest`, `cdifProvenance`, `cdifDataDescription`, `cdifDataStructure`, `cdifCodelist` and `cdifConceptScheme` — each also in a `-1.1` variant. |
 | `app/profiles/<profile>/rules.shacl` | The profile's SHACL rules, generated in metadataBuildingBlocks. |
-| `app/profiles/cdifCore/conformance.json` | The core level's conformance address, copied from metadataBuildingBlocks. Its schema does not name it. |
+| `app/profiles/<profile>/conformance.json` | A single-level profile's conformance address, copied from metadataBuildingBlocks, since its schema does not name it. |
 | `app/profile-sources.yaml` | The profiles looked for in a converted record, in groups that can be switched on and off: CDIF (on), DDE and geochemistry (off). |
 | `app/conformance/<group>/` | What describes each profile in a group: a `conformance.json` per profile, copied from its building block repository, and the rule files those name. `PINNED.md` there says where each came from. |
 | `app/profiles/PINNED.md` | Which commit those files come from and how to refresh them. |
 | `tests/test_*.py` | The tests, one file per module. Those that need a real database fail, not skip, without one. None uses the network. |
 | `tests/fixtures/shapes/` | The SHACL shapes SEMIC publishes for DCAT-AP 3.0.0 and GeoDCAT-AP 3.0.0. The DCAT output must pass them. `PINNED.md` says where they came from. |
-| `tests/fixtures/CoreDiscovery/` | The profile's own example records and failing cases from metadataBuildingBlocks. The validator must pass the first and fail the second for the named reason. |
+| `tests/fixtures/<profile>/` | A profile's own example records and failing cases from metadataBuildingBlocks (`CoreDiscovery`, `cdifCore`, `cdifAccess` and `dde`). The validator must pass the first and fail the second for the named reason. |
 | `tests/fixtures/form-defaults.json` | A copy of the blank form document, for testing what the form really sends. |
 | `requirements.txt`, `requirements-dev.txt` | Python dependencies; the second adds the test tools. |
 | `Dockerfile`, `pytest.ini` | Development image and test settings. |
@@ -176,8 +186,7 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 
 | File | What it is |
 |---|---|
-| `src/main.jsx` | Entry point. |
-| `src/main.jsx` | Chooses the page from the part of the address after `#`: the landing page, the form (`#/new`), the list of records (`#/records`, `#/search`) or the harvest page (`#/harvest`). |
+| `src/main.jsx` | Entry point. Chooses the page from the part of the address after `#`: the landing page, the form (`#/new`), the list of records (`#/records`), the search page (`#/search`) or the harvest page (`#/harvest`). |
 | `src/pages.jsx` | The landing page with its four choices, the list of records with its search box, and the harvest page for administrators. |
 | `src/App.jsx` | The form page: loads the form files, saves the draft as you type, and connects the parts below. |
 | `src/corrections.js` | Corrections laid over the copied form files when the form loads: one for each known defect in them, and two choices made here (no "kind of resource" field; language starts as English). |
@@ -218,7 +227,7 @@ harvesters ── /catalog.ttl, /records/{id}, /sitemap.xml ─────> api
 | `GET /api/auth/orcid/login` | Send the browser to ORCID to sign in. ORCID returns it to `/api/auth/orcid/callback`. |
 | `GET /api/auth/me` | Who is signed in, their groups and permissions, and whether sign-in is set up. |
 | `POST /api/auth/logout` | Sign out. |
-| `POST /api/harvest/sources` | Everything under `/api/harvest` needs a signed-in admin. Register a harvest source. Body: `{title, url, type, config?, organisation?, frequency?}`. `type` is one of the kinds `GET /api/harvest/types` lists; `config` holds that kind's settings (such as `extensions`+`depth`, `only` or `limit`), plus `profile` and `ignore_robots`; `frequency` is `MANUAL`, `DAILY`, `WEEKLY`, `BIWEEKLY` or `MONTHLY`. |
+| `POST /api/harvest/sources` | Everything under `/api/harvest` needs a signed-in admin. Register a harvest source. Body: `{title, url, type, config?, organisation?, frequency?}`. `type` is one of the kinds `GET /api/harvest/types` lists; `config` holds that kind's settings (such as `extensions`+`depth`, `only`, `limit`, `query`/`source`, or `agency`), plus `profile` and `ignore_robots`; `frequency` is `MANUAL`, `DAILY`, `WEEKLY`, `BIWEEKLY` or `MONTHLY`. |
 | `GET /api/harvest/sources`, `GET /api/harvest/sources/{id}` | The sources; one source with its last runs and its record counts. |
 | `PATCH /api/harvest/sources/{id}` | Change a source's `title`, `url`, `frequency`, `organisation` or `config`; only the fields sent are changed. The `type` cannot change. |
 | `DELETE /api/harvest/sources/{id}` | Remove a source and everything harvested from it (the database cascades to its runs and records). |
